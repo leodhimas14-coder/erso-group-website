@@ -2,7 +2,7 @@
 <html lang="sq">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#c81f2f">
 <title>ERSO Ngarkesat</title>
@@ -14,12 +14,13 @@
     --red:#c81f2f; --red-dark:#9c1422; --ink:#16181d; --muted:#6b6f78;
     --line:#e2e4e8; --bg:#f4f5f7; --card:#fff; --ok:#1d7a46; --warn:#b26a00; --blue:#1c5d99;
   }
-  *{box-sizing:border-box;margin:0;padding:0}
+  *{box-sizing:border-box;margin:0;padding:0;min-width:0}
+  html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   header{background:var(--ink);color:#fff;padding:14px 16px calc(12px) ;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
   header h1{font-size:18px;letter-spacing:.5px}
   header h1 span{color:var(--red)}
-  .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
   .totals div{background:#262931;border-radius:8px;padding:8px}
   .totals b{display:block;font-size:17px}
   .totals small{color:#a9adb6;font-size:12px}
@@ -28,8 +29,8 @@
   .toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
   input,select,textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
   textarea{min-height:90px;resize:vertical}
-  .toolbar input{flex:1;min-width:160px}
-  .toolbar select{width:auto}
+  .toolbar input{flex:1 1 100%}
+  .toolbar select{flex:1 1 0;width:auto}
   button{font:inherit;border:0;border-radius:8px;padding:11px 14px;background:#e6e8ec;color:var(--ink);font-weight:600;cursor:pointer}
   button.primary{background:var(--red);color:#fff}
   button.ghost{background:transparent;border:1px solid var(--line)}
@@ -40,10 +41,14 @@
   .ship-head .client{color:var(--muted);font-size:14px;margin-top:2px}
   .badge{font-size:12px;font-weight:700;padding:4px 8px;border-radius:20px;white-space:nowrap;background:#eef0f3}
   .b-kine{background:#fdecee;color:var(--red-dark)} .b-det{background:#e6f0fa;color:var(--blue)}
-  .b-mberritur{background:#fff3df;color:var(--warn)} .b-dorezuar{background:#e4f4ea;color:var(--ok)}
+  .b-furnitor{background:#fdecee;color:var(--red-dark)} .b-magazine{background:#fff3df;color:var(--warn)} .b-kontejner{background:#e6f0fa;color:var(--blue)}
+  .b-mberritur{background:#e4f4ea;color:var(--ok)}
+  .modal-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .draft{background:#eef5ff;border:1px solid #c9dcf5;border-radius:8px;padding:10px;font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .draft button{padding:7px 10px;font-size:13px;flex:none}
   .facts{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 6px;font-size:14px}
   .facts span{color:var(--muted)} .facts b{color:var(--ink)}
-  .costs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:13px;border-top:1px dashed var(--line);padding-top:8px}
+  .costs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13px;border-top:1px dashed var(--line);padding-top:8px}
   .costs span{color:var(--muted);display:block;font-size:11px}
   .costs .tot{color:var(--red);font-weight:800}
   .actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
@@ -117,11 +122,10 @@
         <option value="tren">🚆 Tren</option>
       </select>
       <select id="f-status">
-        <option value="">Të gjitha</option>
-        <option value="kine">Në Kinë</option>
-        <option value="det">Në rrugë</option>
-        <option value="mberritur">Mbërritur</option>
-        <option value="dorezuar">Dorëzuar</option>
+        <option value="">Çdo status</option>
+        <option value="furnitor">🏭 Te furnitori</option>
+        <option value="magazine">🏬 Në magazinë</option>
+        <option value="kontejner">📦 Në kontejner</option>
       </select>
     </div>
     <div class="list" id="list"></div>
@@ -133,6 +137,7 @@
       <h2 id="form-title">Ngarkesë e re</h2>
       <button type="button" class="ghost" id="form-mic" style="width:100%;margin-bottom:12px">🎤 Thuaje me zë (plotësohet vetë)</button>
       <div class="lock" id="form-lock" style="display:none">🔒 Kjo ngarkesë është në kontejnerin <b id="lock-name"></b>, që është i mbyllur. <button type="button" class="ghost" id="lock-open" style="margin-top:8px;width:100%">Hape kontejnerin për ta rregulluar</button></div>
+      <div class="draft" id="form-draft" style="display:none"><span>📝 U rikthye ajo që kishe nisur.</span><button type="button" class="ghost" id="draft-reset">Fillo nga e para</button></div>
       <form id="form" autocomplete="off">
         <div class="grid">
           <label>Transporti
@@ -171,10 +176,9 @@
           </label>
           <label>Statusi
             <select name="status">
-              <option value="kine">Në Kinë</option>
-              <option value="det">Në rrugë</option>
-              <option value="mberritur">Mbërritur</option>
-              <option value="dorezuar">Dorëzuar</option>
+              <option value="furnitor">🏭 Te furnitori</option>
+              <option value="magazine">🏬 Në magazinë</option>
+              <option value="kontejner">📦 Në kontejner</option>
             </select>
           </label>
           <label>Data
@@ -270,13 +274,15 @@
   <button data-view="v-more"><span class="ic">⋯</span>Excel</button>
 </nav>
 <div class="toast" id="toast"></div>
-<div class="modal" id="modal" hidden><div role="dialog" aria-modal="true"><p id="modal-msg"></p><div class="row-btns" style="margin:0;padding:0;box-shadow:none"><button type="button" class="ghost" id="modal-no">Jo</button><button type="button" class="primary" id="modal-yes">Po</button></div></div></div>
+<div class="modal" id="modal" hidden><div role="dialog" aria-modal="true"><p id="modal-msg"></p><div class="modal-list" id="modal-list"></div><div class="row-btns" style="margin:0;padding:0;box-shadow:none"><button type="button" class="ghost" id="modal-no">Jo</button><button type="button" class="primary" id="modal-yes">Po</button></div></div></div>
 
 <script>
 (() => {
   const KEY = 'erso-ngarkesat-v1';
   const CKEY = 'erso-kontejneret-v1';
-  const STATUS = {kine:'Në Kinë', det:'Në rrugë', mberritur:'Mbërritur', dorezuar:'Dorëzuar'};
+  const STATUS = {furnitor: '🏭 Te furnitori', magazine: '🏬 Në magazinë', kontejner: '📦 Në kontejner'};
+  // statuset e vjetra → të rejat
+  const OLDST = {kine: 'furnitor', det: 'kontejner', mberritur: 'kontejner', dorezuar: 'kontejner'};
   const MODES = {detar: {ic: '🚢', l: 'Detar', td: 'Transport detar'}, ajror: {ic: '✈️', l: 'Ajror', td: 'Transport ajror'}, tren: {ic: '🚆', l: 'Me tren', td: 'Transport me tren'}};
   // Kapaciteti i zakonshëm i ngarkimit (CBM). "Ajror" nuk ka kufi fiks.
   const TYPES = {'20': ["20' (rreth 28 CBM)", 28], '40': ["40' (rreth 58 CBM)", 58], '40HQ': ["40' HQ (rreth 68 CBM)", 68], 'ajror': ['Ngarkesë ajrore', 0], 'tjeter': ['Tjetër', 0]};
@@ -300,6 +306,8 @@
 
   let items = [];
   try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch { items = []; }
+  const fixStatus = s => { if (!STATUS[s.status]) s.status = OLDST[s.status] || (s.kontejner ? 'kontejner' : 'furnitor'); };
+  items.forEach(fixStatus);
   let conts = [];
   try { conts = JSON.parse(localStorage.getItem(CKEY)) || []; } catch { conts = []; }
   const save = () => { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CKEY, JSON.stringify(conts)); };
@@ -309,13 +317,41 @@
   // Dritare konfirmimi brenda faqes (confirm() bllokohet në disa shfletues)
   function ask(msg, onlyOk) {
     return new Promise(res => {
-      $('#modal-msg').textContent = msg;
+      $('#modal-msg').textContent = msg; $('#modal-list').innerHTML = '';
       $('#modal-no').style.display = onlyOk ? 'none' : '';
       $('#modal-yes').textContent = onlyOk ? 'OK' : 'Po';
       $('#modal').hidden = false; $('#modal-yes').focus();
       const done = v => { $('#modal').hidden = true; $('#modal-yes').onclick = $('#modal-no').onclick = null; res(v); };
       $('#modal-yes').onclick = () => done(true); $('#modal-no').onclick = () => done(false);
     });
+  }
+  // Zgjidh një nga opsionet: kthen vlerën ose null
+  function choose(msg, opts) {
+    return new Promise(res => {
+      $('#modal-msg').textContent = msg;
+      $('#modal-list').innerHTML = opts.map((o, i) => `<button type="button" class="${o.primary ? 'primary' : 'ghost'}" data-i="${i}">${esc(o.label)}</button>`).join('');
+      $('#modal-no').style.display = ''; $('#modal-no').textContent = 'Anulo'; $('#modal-yes').style.display = 'none';
+      $('#modal').hidden = false;
+      const done = v => { $('#modal').hidden = true; $('#modal-list').onclick = $('#modal-no').onclick = null; $('#modal-yes').style.display = ''; $('#modal-no').textContent = 'Jo'; res(v); };
+      $('#modal-list').onclick = e => { const b = e.target.closest('[data-i]'); if (b) done(opts[b.dataset.i].value); };
+      $('#modal-no').onclick = () => done(null);
+    });
+  }
+  async function putInContainer(s) {
+    const md = modeOf(s), open = conts.filter(c => c.status === 'hapur' && c.menyra === md).sort((a, b) => b.created - a.created);
+    const opts = open.map(c => { const L = load(c); return {label: `${MODES[md].ic} ${c.emri} · ${fmt(L.cbm)}${L.cap ? ' / ' + fmt(L.cap) : ''} CBM`, value: c.id}; });
+    opts.push({label: '➕ Kontejner i ri', value: 'new', primary: !open.length});
+    const v = await choose(`Në cilin kontejner ta fus "${s.pershkrimi || s.klienti || 'ngarkesën'}" (${fmt(num(s.cbm))} CBM)?`, opts);
+    if (!v) return;
+    const id = v === 'new' ? newCont(md) : v;
+    s.kontejner = id; s.status = 'kontejner'; save(); render();
+    const c = conts.find(c => c.id === id), L = load(c);
+    toast(L.cap && L.pct > 100 ? '⚠️ Kontejneri kaloi kapacitetin!' : `U fut në ${c.emri} · ${fmt(L.cbm)}${L.cap ? ' / ' + fmt(L.cap) : ''} CBM`);
+  }
+  function newCont(md) {
+    const id = uid(), n = conts.length + 1, air = md === 'ajror';
+    conts.push({id, created: Date.now(), emri: (air ? 'Ngarkesa ajrore ' : 'Kontejneri ') + n, menyra: md || 'detar', lloji: air ? 'ajror' : '40HQ', kapaciteti: air ? '' : '68', kosto: '', nisja: '', eta: '', shenime: '', status: 'hapur'});
+    save(); return id;
   }
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
 
@@ -353,7 +389,7 @@
       const debt = num(s.paguar) ? costOf(s) - num(s.paguar) : null;
       const m = MODES[modeOf(s)], k = contOf(s);
       return `<div class="card">
-        <div class="mode">${m.ic} ${m.l}${k ? ` · <a href="#" data-cont="${esc(k.id)}">📦 ${esc(k.emri)}${k.status !== 'hapur' ? ' 🔒' : ''}</a>` : ''}</div>
+        <div class="mode">${m.ic} ${m.l}${k ? ` · <a href="#" data-cont="${esc(k.id)}">📦 ${esc(k.emri)}${k.status === 'mbyllur' ? ' 🔒 mbyllur' : k.status === 'mberritur' ? ' ✓ mbërriti' : ''}</a>` : ''}</div>
         <div class="ship-head">
           <div><div class="desc">${esc(s.pershkrimi) || '<span style="color:var(--muted)">Pa përshkrim</span>'}</div>
           <div class="client">Klienti: ${esc(s.klienti) || '—'}${s.data ? ' · ' + esc(s.data) : ''}</div></div>
@@ -377,19 +413,21 @@
           ${c ? `<a href="tel:+${c.intl}">📞 Klienti</a><a class="wa" href="https://wa.me/${c.intl}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           ${f ? `<a href="tel:+${f.intl}">📞 Furnitori</a>` : ''}
           <button data-edit="${esc(s.id)}">✏️ Ndrysho</button>
-          <button data-next="${esc(s.id)}">→ Hapi tjetër</button>
+          ${k ? '' : `<button data-put="${esc(s.id)}" style="background:#e6f0fa;color:var(--blue)">📦 Fute në kontejner</button>`}
+          ${s.status === 'furnitor' ? `<button data-next="${esc(s.id)}">→ Në magazinë</button>` : ''}
         </div>
       </div>`;
     }).join('');
   }
 
   $('#list').addEventListener('click', e => {
-    const ed = e.target.closest('[data-edit]'), nx = e.target.closest('[data-next]'), co = e.target.closest('[data-cont]');
+    const ed = e.target.closest('[data-edit]'), nx = e.target.closest('[data-next]'), co = e.target.closest('[data-cont]'), pu = e.target.closest('[data-put]');
     if (co) { e.preventDefault(); openCont(co.dataset.cont); return; }
+    if (pu) { putInContainer(items.find(s => s.id === pu.dataset.put)); return; }
     if (ed) openForm(items.find(s => s.id === ed.dataset.edit));
     if (nx) {
-      const s = items.find(s => s.id === nx.dataset.next), order = Object.keys(STATUS);
-      s.status = order[Math.min(order.indexOf(s.status) + 1, order.length - 1)];
+      const s = items.find(s => s.id === nx.dataset.next);
+      s.status = 'magazine';
       save(); render(); toast('Statusi: ' + STATUS[s.status]);
     }
   });
@@ -406,16 +444,32 @@
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
     stopListening();
     curCont = null;
-    if ('new' in b.dataset) openForm(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); }
+    if ('new' in b.dataset) openDraftOrNew(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); }
   }));
 
   // ---------- Forma ----------
   const form = $('#form');
   let editing = null;
+  // Çfarë ke nisur të shkruash ruhet, edhe nëse shkon te një faqe tjetër
+  const DKEY = 'erso-draft-v1';
+  const loadDraft = () => { try { return JSON.parse(localStorage.getItem(DKEY)); } catch { return null; } };
+  const clearDraft = () => { localStorage.removeItem(DKEY); $('#form-draft').style.display = 'none'; };
+  function saveDraft() {
+    if (isLocked(editing)) return;
+    const data = Object.fromEntries(new FormData(form));
+    localStorage.setItem(DKEY, JSON.stringify({id: editing ? editing.id : null, data}));
+  }
+  function openDraftOrNew() {
+    const d = loadDraft();
+    const it = d && d.id ? items.find(s => s.id === d.id) : null;
+    if (d && (!d.id || it)) { openForm(it, d.data); $('#form-draft').style.display = 'flex'; }
+    else openForm();
+  }
   function openForm(s, prefill) {
     editing = s || null;
+    $('#form-draft').style.display = 'none';
     form.reset();
-    const data = Object.assign({status: 'kine', data: today(), menyra: 'detar', kontejner: ''}, s || {}, prefill || {});
+    const data = Object.assign({status: 'furnitor', data: today(), menyra: 'detar', kontejner: ''}, s || {}, prefill || {});
     form.menyra.value = MODES[data.menyra] ? data.menyra : 'detar';
     fillContSelect(data.kontejner);
     for (const el of form.elements) if (el.name && el.name !== 'menyra' && data[el.name] != null) el.value = data[el.name];
@@ -444,7 +498,9 @@
     $('#form-air').style.display = air ? '' : 'none';
     if (air) $('#form-air').textContent = `✈️ Peshë e tarifueshme: ${fmt(chargeable({kg: form.kg.value, cbm: form.cbm.value}))} kg (më e madhja mes peshës reale dhe CBM × 167)`;
   }
-  form.addEventListener('input', updateTotal);
+  form.addEventListener('input', () => { updateTotal(); saveDraft(); });
+  form.addEventListener('change', saveDraft);
+  $('#draft-reset').addEventListener('click', () => { clearDraft(); openForm(); });
   form.menyra.addEventListener('change', () => { fillContSelect(form.kontejner.value); updateTotal(); });
   $('#lock-open').addEventListener('click', () => openCont(editing.kontejner));
   form.addEventListener('submit', e => {
@@ -452,15 +508,18 @@
     const d = Object.fromEntries(new FormData(form));
     if (isLocked(editing)) return;
     if (!Object.entries(d).some(([k, v]) => !['status', 'data', 'menyra', 'kontejner'].includes(k) && String(v).trim())) return toast('Plotëso të paktën një fushë');
+    if (d.kontejner && (!editing || editing.kontejner !== d.kontejner)) d.status = 'kontejner';
+    if (!d.kontejner && d.status === 'kontejner') d.status = 'magazine';
+    clearDraft();
     if (editing) Object.assign(editing, d);
     else items.push(Object.assign({id: uid(), created: Date.now()}, d));
     save(); toast('U ruajt ✓');
     if (curCont && d.kontejner === curCont) openCont(curCont); else { curCont = null; render(); show('v-list'); }
   });
-  $('#form-cancel').addEventListener('click', () => { stopListening(); if (curCont) openCont(curCont); else { render(); show('v-list'); } });
+  $('#form-cancel').addEventListener('click', () => { stopListening(); clearDraft(); if (curCont) openCont(curCont); else { render(); show('v-list'); } });
   $('#form-delete').addEventListener('click', async () => {
     if (!editing || isLocked(editing) || !(await ask('Ta fshij këtë ngarkesë?'))) return;
-    items = items.filter(s => s !== editing); save(); render(); show('v-list'); toast('U fshi');
+    items = items.filter(s => s !== editing); clearDraft(); save(); render(); show('v-list'); toast('U fshi');
   });
 
   // ---------- Kontejnerët ----------
@@ -550,19 +609,15 @@
     const b = e.target.closest('[data-act]'); if (!b) return;
     const c = conts.find(c => c.id === curCont);
     switch (b.dataset.act) {
-      case 'new': {
-        const id = uid(), n = conts.length + 1;
-        conts.push({id, created: Date.now(), emri: 'Kontejneri ' + n, menyra: 'detar', lloji: '40HQ', kapaciteti: '68', kosto: '', nisja: '', eta: '', shenime: '', status: 'hapur'});
-        save(); openCont(id); break;
-      }
+      case 'new': openCont(newCont('detar')); break;
       case 'open': openCont(b.dataset.id); break;
       case 'back': curCont = null; renderConts(); break;
       case 'edit': openForm(items.find(s => s.id === b.dataset.id)); break;
-      case 'remove': { const s = items.find(s => s.id === b.dataset.id); s.kontejner = ''; save(); openCont(c.id); toast('U hoq nga kontejneri'); break; }
+      case 'remove': { const s = items.find(s => s.id === b.dataset.id); s.kontejner = ''; if (s.status === 'kontejner') s.status = 'magazine'; save(); openCont(c.id); toast('U hoq nga kontejneri'); break; }
       case 'add': {
         const ids = [...document.querySelectorAll('#cont-detail .pick input:checked')].map(i => i.value);
         if (!ids.length) return toast('Zgjidh të paktën një ngarkesë');
-        items.forEach(s => { if (ids.includes(s.id)) s.kontejner = c.id; });
+        items.forEach(s => { if (ids.includes(s.id)) { s.kontejner = c.id; s.status = 'kontejner'; } });
         save(); openCont(c.id);
         const L = load(c); toast(L.cap && L.pct > 100 ? '⚠️ Kontejneri kaloi kapacitetin!' : `U shtuan ${ids.length} ✓`); break;
       }
@@ -577,21 +632,19 @@
       case 'close': {
         const L = load(c);
         if (!L.ss.length) return toast('Kontejneri është bosh');
-        if (!(await ask(`Ta mbyll "${c.emri}"? ${L.ss.length} ngarkesat kalojnë "Në rrugë" dhe nuk ndryshohen deri sa ta rihapësh.`))) return;
+        if (!(await ask(`Ta mbyll "${c.emri}"? ${L.ss.length} ngarkesat nuk ndryshohen deri sa ta rihapësh.`))) return;
         c.status = 'mbyllur'; c.nisja = c.nisja || today();
-        L.ss.forEach(s => { if (s.status === 'kine') s.status = 'det'; });
         save(); openCont(c.id); toast('🔒 Kontejneri u mbyll'); break;
       }
       case 'arrive':
         c.status = 'mberritur';
-        shipsIn(c).forEach(s => { if (s.status === 'kine' || s.status === 'det') s.status = 'mberritur'; });
         save(); openCont(c.id); toast('✓ Mbërriti'); break;
       case 'reopen':
         if (!(await ask(`Ta rihap "${c.emri}" për ta ndryshuar?`))) return;
         c.status = 'hapur'; save(); openCont(c.id); toast('🔓 Kontejneri u rihap'); break;
       case 'delete':
         if (!(await ask(`Ta fshij "${c.emri}"? Ngarkesat nuk fshihen, mbeten pa kontejner.`))) return;
-        items.forEach(s => { if (s.kontejner === c.id) s.kontejner = ''; });
+        items.forEach(s => { if (s.kontejner === c.id) { s.kontejner = ''; if (s.status === 'kontejner') s.status = 'magazine'; } });
         conts = conts.filter(x => x !== c); curCont = null; save(); renderConts(); toast('Kontejneri u fshi'); break;
     }
   });
@@ -698,7 +751,7 @@
     if (p.menyra && !form.menyra.disabled) { form.menyra.value = p.menyra; fillContSelect(form.kontejner.value); }
     for (const [k, v] of Object.entries(p)) if (k !== 'menyra' && form[k] && !form[k].value) form[k].value = v;
     form.shenime.value = (form.shenime.value ? form.shenime.value + '\n' : '') + text.trim();
-    updateTotal(); finalText = '';
+    updateTotal(); saveDraft(); finalText = '';
     toast(Object.keys(p).length ? 'U plotësuan: ' + Object.keys(p).map(k => LABELS[k]).join(', ') : 'U shtua te shënimet');
   }
 
@@ -766,16 +819,16 @@
     if (rows.length < 2) return toast('Skedari është bosh');
     const map = rows[0].map(h => (HEAD.find(([re]) => re.test(norm(h))) || [])[1]);
     if (!map.some(Boolean)) return toast('Nuk i njoha kolonat');
-    const revStatus = Object.assign({nedet: 'det'}, Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [norm(v), k])));
+    const revStatus = Object.assign({}, Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [norm(v), k])));
     const modeFrom = v => /ajr|air|avion/.test(norm(v)) ? 'ajror' : /tren|hekur|rail/.test(norm(v)) ? 'tren' : 'detar';
     let n = 0;
     for (const r of rows.slice(1)) {
-      const s = {id: uid(), created: Date.now() + n, status: 'kine', data: today()};
+      const s = {id: uid(), created: Date.now() + n, status: 'furnitor', data: today()};
       map.forEach((k, i) => {
         if (!k) return;
         let v = (r[i] || '').trim().replace(/^="?|"$/g, '');
         if (['cbm', 'kg', 'tb', 'td', 'kl', 'paguar'].includes(k)) v = v ? String(num(v)) : '';
-        if (k === 'status') v = revStatus[norm(v)] || 'kine';
+        if (k === 'status') v = revStatus[norm(v)] || OLDST[{nekine: 'kine', nedet: 'det', nerruge: 'det', mberritur: 'mberritur', dorezuar: 'dorezuar'}[norm(v)]] || 'furnitor';
         if (k === 'menyra') v = modeFrom(v);
         s[k] = v;
       });
@@ -799,9 +852,25 @@
       const d = JSON.parse(await file.text());
       if (!Array.isArray(d.items)) throw 0;
       if (!(await ask(`Kopja ka ${d.items.length} ngarkesa. Të zëvendësojnë ato që janë tani (${items.length})?`))) return;
-      items = d.items; conts = Array.isArray(d.conts) ? d.conts : []; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
+      items = d.items; items.forEach(fixStatus); conts = Array.isArray(d.conts) ? d.conts : []; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
     } catch { toast('Skedari nuk është kopje e vlefshme'); }
     e.target.value = '';
+  });
+
+  // Prek një vend bosh → mbyllet tastiera
+  let tx = 0, ty = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, {passive: true});
+  document.addEventListener('touchend', e => {
+    const t = e.changedTouches[0];
+    if (Math.abs(t.clientX - tx) > 10 || Math.abs(t.clientY - ty) > 10) return;
+    if (e.target.closest('input, textarea, select, button, label, a')) return;
+    const a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) a.blur();
+  }, {passive: true});
+  document.addEventListener('mousedown', e => {
+    if (e.target.closest('input, textarea, select, button, label, a')) return;
+    const a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) a.blur();
   });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
