@@ -8,7 +8,7 @@
 <title>ERSO Ngarkesat</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/img/favicon.png">
+<link rel="apple-touch-icon" href="../img/favicon.png">
 <style>
   :root{
     --red:#c81f2f; --red-dark:#9c1422; --ink:#16181d; --muted:#6b6f78;
@@ -96,8 +96,8 @@
   .mode{font-size:13px;color:var(--muted);font-weight:600}
   .modal{position:fixed;inset:0;background:rgba(10,12,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
   .modal[hidden]{display:none}
-  .modal div{background:#fff;border-radius:12px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
-  .modal p{line-height:1.45;margin-bottom:14px}
+  .modal>div{background:#fff;border-radius:12px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  .modal p{line-height:1.45;margin-bottom:14px;white-space:pre-line;max-height:60vh;overflow:auto}
   .bday{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;
     background:radial-gradient(circle at 50% 30%,#d4283a 0%,#8e1220 55%,#3a070d 100%);color:#fff;text-align:center;overflow:hidden}
   .bday[hidden]{display:none}
@@ -304,6 +304,8 @@
 <script>
 (() => {
   const KEY = 'erso-ngarkesat-v1';
+  // Brenda Claude-it faqja hapet në një kornizë, ku WhatsApp, telefonatat dhe mikrofoni bllokohen
+  const inPreview = (() => { try { return window.self !== window.top; } catch { return true; } })();
   const CKEY = 'erso-kontejneret-v1';
   const STATUS = {furnitor: '🏭 Te furnitori', magazine: '🏬 Në magazinë', kontejner: '📦 Në kontejner'};
   // statuset e vjetra → të rejat
@@ -764,6 +766,7 @@
   let rec = null, listening = false, finalText = '', target = null;
 
   function startListening(where) {
+    if (inPreview) { ask('Mikrofoni nuk punon brenda aplikacionit Claude. Hape aplikacionin nga faqja jote (në Chrome ose Safari) dhe atje punon.', true); return; }
     if (!SR) { ask('Ky shfletues nuk e njeh zërin. Hape aplikacionin me Google Chrome (Android) ose Safari (iPhone).', true); return; }
     stopListening();
     target = where; listening = true;
@@ -929,6 +932,18 @@
     const a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) a.blur();
   });
+
+  // ---------- Brenda parapamjes së Claude: WhatsApp dhe telefonatat nuk hapen ----------
+  document.addEventListener('click', async e => {
+    if (!inPreview) return;
+    const a = e.target.closest('a[href^="tel:"], a[href^="https://wa.me"]'); if (!a) return;
+    e.preventDefault();
+    if (a.href.startsWith('tel:')) return ask(`Telefonatat nuk hapen brenda aplikacionit Claude. Numri: ${a.href.slice(4)}. Te faqja jote hapet direkt.`, true);
+    const text = decodeURIComponent((a.href.split('text=')[1] || ''));
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch {}
+    ask(`WhatsApp nuk hapet brenda aplikacionit Claude, te faqja jote hapet direkt.${copied ? ' Mesazhi u kopjua, mund ta ngjitësh vetë:' : ''}\n\n${text}`, true);
+  }, true);
 
   // ---------- Urimi: del vetëm herën e parë (ose me #urimi për ta parë sërish) ----------
   const BKEY = 'erso-urimi-v1';
