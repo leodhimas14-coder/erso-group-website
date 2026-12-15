@@ -52,3 +52,7 @@ Hyjnë vetëm llogaritë GitHub që kanë të drejtë shkrimi në repo. Për t'i
 - **Foto pas dorëzimit në Shqipëri** (me lejen e klientit) janë dëshmia më e fortë.
 - **Shkruani të dhëna konkrete:** modelin, fuqinë, përmasat, garancinë dhe afatin e dorëzimit.
 - Fotot mund t'i ngarkoni direkt nga telefoni. Netlify i zvogëlon automatikisht që faqja të hapet shpejt.
+
+## 5. Aplikacioni i ngarkesave (`/ngarkesat/`)
+
+Hapni `https://adresa-juaj/ngarkesat/` në telefon dhe shtoni atë në ekranin bazë. Mban klientin, CBM, peshën, kostot, furnitorin dhe statusin për çdo ngarkesë, dëgjon telefonatat në altoparlant dhe gjen numrat, dhe nxjerr/sjell skedarë Excel (CSV). Të dhënat ruhen vetëm në telefon. Bëni kopje rezervë te skeda **Excel**.

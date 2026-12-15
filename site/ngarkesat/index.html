@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#c81f2f">
+<title>ERSO Ngarkesat</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/favicon.png">
+<style>
+  :root{
+    --red:#c81f2f; --red-dark:#9c1422; --ink:#16181d; --muted:#6b6f78;
+    --line:#e2e4e8; --bg:#f4f5f7; --card:#fff; --ok:#1d7a46; --warn:#b26a00; --blue:#1c5d99;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  header{background:var(--ink);color:#fff;padding:14px 16px calc(12px) ;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+  header h1{font-size:18px;letter-spacing:.5px}
+  header h1 span{color:var(--red)}
+  .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .totals div{background:#262931;border-radius:8px;padding:8px}
+  .totals b{display:block;font-size:17px}
+  .totals small{color:#a9adb6;font-size:12px}
+  main{padding:12px;max-width:980px;margin:0 auto}
+  .view{display:none}.view.active{display:block}
+  .toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  input,select,textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  textarea{min-height:90px;resize:vertical}
+  .toolbar input{flex:1;min-width:160px}
+  .toolbar select{width:auto}
+  button{font:inherit;border:0;border-radius:8px;padding:11px 14px;background:#e6e8ec;color:var(--ink);font-weight:600;cursor:pointer}
+  button.primary{background:var(--red);color:#fff}
+  button.ghost{background:transparent;border:1px solid var(--line)}
+  button:disabled{opacity:.5}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  .ship-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .ship-head .desc{font-weight:700;font-size:17px}
+  .ship-head .client{color:var(--muted);font-size:14px;margin-top:2px}
+  .badge{font-size:12px;font-weight:700;padding:4px 8px;border-radius:20px;white-space:nowrap;background:#eef0f3}
+  .b-kine{background:#fdecee;color:var(--red-dark)} .b-det{background:#e6f0fa;color:var(--blue)}
+  .b-mberritur{background:#fff3df;color:var(--warn)} .b-dorezuar{background:#e4f4ea;color:var(--ok)}
+  .facts{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 6px;font-size:14px}
+  .facts span{color:var(--muted)} .facts b{color:var(--ink)}
+  .costs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:13px;border-top:1px dashed var(--line);padding-top:8px}
+  .costs span{color:var(--muted);display:block;font-size:11px}
+  .costs .tot{color:var(--red);font-weight:800}
+  .actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .actions a,.actions button{font-size:14px;padding:8px 10px;border-radius:7px;text-decoration:none;background:#eef0f3;color:var(--ink);font-weight:600}
+  .actions .wa{background:#e3f6ea;color:#127a3e}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px}
+  form .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  form label{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+  form label input,form label select,form label textarea{margin-top:4px}
+  .full{grid-column:1/-1}
+  .sum{background:#fff6f7;border:1px solid #f3cdd2;border-radius:8px;padding:10px;font-weight:700;display:flex;justify-content:space-between}
+  .row-btns{display:flex;gap:8px;margin-top:12px}.row-btns button{flex:1}
+  .mic{width:120px;height:120px;border-radius:50%;margin:10px auto 6px;display:flex;align-items:center;justify-content:center;font-size:44px;background:var(--red);color:#fff;box-shadow:0 6px 20px rgba(200,31,47,.35)}
+  .mic.on{animation:pulse 1.2s infinite;background:var(--red-dark)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,31,47,.6)}100%{box-shadow:0 0 0 26px rgba(200,31,47,0)}}
+  .center{text-align:center}
+  .hint{font-size:13px;color:var(--muted);line-height:1.45}
+  .transcript{white-space:pre-wrap;min-height:70px;background:#fafafb;border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0;font-size:15px}
+  .transcript i{color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chip{background:#eef0f3;border-radius:20px;padding:6px 10px;font-size:14px}
+  .chip b{color:var(--red)}
+  h2{font-size:17px;margin-bottom:8px}
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+  nav.tabs button{flex:1;background:none;border-radius:0;padding:10px 4px 12px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav.tabs button .ic{font-size:22px}
+  nav.tabs button.active{color:var(--red)}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+  .toast.show{opacity:1}
+  details summary{cursor:pointer;font-weight:600;margin:6px 0}
+  @media(min-width:760px){.list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.list .card{margin:0}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ERSO <span>NGARKESAT</span> · Kinë → Shqipëri</h1>
+  <div class="totals">
+    <div><b id="t-cbm">0</b><small>CBM gjithsej</small></div>
+    <div><b id="t-kg">0</b><small>kg gjithsej</small></div>
+    <div><b id="t-usd">$0</b><small>kosto gjithsej</small></div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LISTA ============ -->
+  <section class="view active" id="v-list">
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="Kërko: numër, mall, furnitor…">
+      <select id="f-status">
+        <option value="">Të gjitha</option>
+        <option value="kine">Në Kinë</option>
+        <option value="det">Në det</option>
+        <option value="mberritur">Mbërritur</option>
+        <option value="dorezuar">Dorëzuar</option>
+      </select>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- ============ FORMA ============ -->
+  <section class="view" id="v-form">
+    <div class="card">
+      <h2 id="form-title">Ngarkesë e re</h2>
+      <button type="button" class="ghost" id="form-mic" style="width:100%;margin-bottom:12px">🎤 Thuaje me zë (plotësohet vetë)</button>
+      <form id="form" autocomplete="off">
+        <div class="grid">
+          <label class="full">Përshkrimi i mallit
+            <input name="pershkrimi" placeholder="p.sh. Bateri, Mulli kafe">
+          </label>
+          <label>Klienti (telefon)
+            <input name="klienti" inputmode="tel" placeholder="069…">
+          </label>
+          <label>Furnitori (telefon / WeChat)
+            <input name="furnitori" inputmode="tel" placeholder="157…">
+          </label>
+          <label>Malli (CBM)
+            <input name="cbm" inputmode="decimal" placeholder="1.3">
+          </label>
+          <label>Pesha (kg)
+            <input name="kg" inputmode="decimal" placeholder="550">
+          </label>
+          <label>Transport brendshëm ($)
+            <input name="tb" inputmode="decimal" placeholder="0">
+          </label>
+          <label>Transport detar ($)
+            <input name="td" inputmode="decimal" placeholder="0">
+          </label>
+          <label>Kosto lokale ($)
+            <input name="kl" inputmode="decimal" placeholder="0">
+          </label>
+          <label>Statusi
+            <select name="status">
+              <option value="kine">Në Kinë</option>
+              <option value="det">Në det</option>
+              <option value="mberritur">Mbërritur</option>
+              <option value="dorezuar">Dorëzuar</option>
+            </select>
+          </label>
+          <label>Data
+            <input name="data" type="date">
+          </label>
+          <label>Paguar nga klienti ($)
+            <input name="paguar" inputmode="decimal" placeholder="0">
+          </label>
+          <label class="full">Shënime
+            <textarea name="shenime" placeholder="Çfarë u tha në telefon, kontejneri, afati…"></textarea>
+          </label>
+          <div class="full sum"><span>Totali i kostove</span><span id="form-total">$0</span></div>
+        </div>
+        <div class="row-btns">
+          <button type="button" class="ghost" id="form-cancel">Anulo</button>
+          <button type="submit" class="primary">Ruaj</button>
+        </div>
+        <button type="button" id="form-delete" class="ghost" style="width:100%;margin-top:10px;color:var(--red);display:none">Fshije këtë ngarkesë</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ TELEFONATA ============ -->
+  <section class="view" id="v-call">
+    <div class="card center">
+      <h2>Shënime nga telefonata</h2>
+      <p class="hint">Vendose telefonatën në altoparlant (ose fol pas telefonatës) dhe shtyp butonin. Aplikacioni shkruan çfarë dëgjon dhe gjen vetë numrat e telefonit, CBM, kg dhe dollarët.</p>
+      <button class="mic" id="call-mic" aria-label="Fillo dëgjimin">🎤</button>
+      <div class="hint" id="call-state">Shtyp për të filluar</div>
+      <select id="lang" style="width:auto;margin-top:8px">
+        <option value="sq-AL">Shqip</option>
+        <option value="en-US">English</option>
+        <option value="it-IT">Italiano</option>
+        <option value="zh-CN">中文</option>
+      </select>
+    </div>
+    <div class="card">
+      <h2>Çfarë u dëgjua</h2>
+      <div class="transcript" id="transcript"><i>Asgjë ende.</i></div>
+      <details>
+        <summary>Ose ngjit tekstin e telefonatës (nga regjistruesi i Samsung-ut, WhatsApp, mesazh…)</summary>
+        <textarea id="paste" placeholder="Ngjite këtu tekstin…"></textarea>
+        <button type="button" class="ghost" id="paste-go" style="margin-top:8px;width:100%">Gjej numrat në tekst</button>
+      </details>
+      <h2 style="margin-top:12px">U gjetën</h2>
+      <div class="chips" id="found"><span class="hint">Numrat dhe sasitë dalin këtu.</span></div>
+      <div class="row-btns">
+        <button type="button" class="ghost" id="call-clear">Pastro</button>
+        <button type="button" class="primary" id="call-create">Krijo ngarkesë</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MË SHUMË ============ -->
+  <section class="view" id="v-more">
+    <div class="card">
+      <h2>Excel</h2>
+      <p class="hint">Shkarko të gjitha ngarkesat si skedar që hapet në Excel, ose sill tabelën ekzistuese: në Excel <b>File → Save As → CSV</b>, pastaj zgjidhe këtu. Kolonat lexohen sipas emrave: Klienti, Malli, Pesha, Transport Brendshem, Transport Detar, Kosto Lokale, Furnitori, Pershkrimi.</p>
+      <div class="row-btns">
+        <button type="button" class="primary" id="export">⬇ Shkarko për Excel</button>
+        <button type="button" class="ghost" id="import-btn">⬆ Sill nga Excel (CSV)</button>
+      </div>
+      <input type="file" id="import" accept=".csv,text/csv" hidden>
+    </div>
+    <div class="card">
+      <h2>Kopje rezervë</h2>
+      <p class="hint">Të dhënat ruhen vetëm në këtë telefon, jo në internet. Bëj kopje rezervë një herë në javë dhe ruaje në Drive ose dërgoja vetes në WhatsApp. Me të njëjtin skedar i hap edhe në kompjuter.</p>
+      <div class="row-btns">
+        <button type="button" class="ghost" id="backup">💾 Ruaj kopjen</button>
+        <button type="button" class="ghost" id="restore-btn">♻ Rikthe kopjen</button>
+      </div>
+      <input type="file" id="restore" accept=".json,application/json" hidden>
+    </div>
+    <div class="card">
+      <h2>Vendose në ekranin e telefonit</h2>
+      <p class="hint"><b>Android (Chrome):</b> menyja ⋮ → <i>Shto në ekranin bazë / Instalo aplikacionin</i>.<br><b>iPhone (Safari):</b> butoni i ndarjes → <i>Add to Home Screen</i>.<br>Pastaj hapet si aplikacion dhe punon edhe pa internet (vetëm dëgjimi me zë kërkon internet).</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="active" data-view="v-list"><span class="ic">📦</span>Ngarkesat</button>
+  <button data-new><span class="ic">➕</span>E re</button>
+  <button data-view="v-call"><span class="ic">📞</span>Telefonata</button>
+  <button data-view="v-more"><span class="ic">⋯</span>Excel</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = 'erso-ngarkesat-v1';
+  const STATUS = {kine:'Në Kinë', det:'Në det', mberritur:'Mbërritur', dorezuar:'Dorëzuar'};
+  const $ = s => document.querySelector(s);
+  const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; };
+  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('en-US');
+  const usd = n => '$' + fmt(n);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const costOf = s => num(s.tb) + num(s.td) + num(s.kl);
+
+  let items = [];
+  try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch { items = []; }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(items));
+
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+
+  // ---------- Telefonat ----------
+  // Shqip: 06X XXX XXXX ose +355 6X XXX XXXX. Kinë: 1XX XXXX XXXX ose +86.
+  function phoneLink(raw) {
+    const d = String(raw || '').replace(/\D/g, '');
+    if (!d) return null;
+    let m;
+    if ((m = d.match(/^(?:00355|355|0)?(6[6-9]\d{7})$/))) return {intl: '355' + m[1], local: '0' + m[1], country: 'al'};
+    if ((m = d.match(/^(?:0086|86)?(1\d{10})$/))) return {intl: '86' + m[1], local: m[1], country: 'cn'};
+    return {intl: d.replace(/^00/, ''), local: d, country: '?'};
+  }
+
+  // ---------- Lista ----------
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const st = $('#f-status').value;
+    const shown = items
+      .filter(s => !st || s.status === st)
+      .filter(s => !q || [s.klienti, s.furnitori, s.pershkrimi, s.shenime].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.created - a.created);
+
+    $('#t-cbm').textContent = fmt(shown.reduce((a, s) => a + num(s.cbm), 0));
+    $('#t-kg').textContent = fmt(shown.reduce((a, s) => a + num(s.kg), 0));
+    $('#t-usd').textContent = usd(shown.reduce((a, s) => a + costOf(s), 0));
+
+    if (!shown.length) {
+      $('#list').innerHTML = `<div class="empty">${items.length ? 'Asnjë ngarkesë me këtë kërkim.' : 'Ende pa ngarkesa.<br><br>Shtyp <b>➕ E re</b>, ose te <b>Excel</b> sill tabelën që ke.'}</div>`;
+      return;
+    }
+    $('#list').innerHTML = shown.map(s => {
+      const c = phoneLink(s.klienti), f = phoneLink(s.furnitori);
+      const debt = num(s.paguar) ? costOf(s) - num(s.paguar) : null;
+      return `<div class="card">
+        <div class="ship-head">
+          <div><div class="desc">${esc(s.pershkrimi) || '<span style="color:var(--muted)">Pa përshkrim</span>'}</div>
+          <div class="client">Klienti: ${esc(s.klienti) || '—'}${s.data ? ' · ' + esc(s.data) : ''}</div></div>
+          <span class="badge b-${esc(s.status)}">${STATUS[s.status] || ''}</span>
+        </div>
+        <div class="facts">
+          <div><span>Malli</span> <b>${s.cbm ? fmt(num(s.cbm)) + ' CBM' : '—'}</b></div>
+          <div><span>Pesha</span> <b>${s.kg ? fmt(num(s.kg)) + ' kg' : '—'}</b></div>
+          ${s.furnitori ? `<div><span>Furnitori</span> <b>${esc(s.furnitori)}</b></div>` : ''}
+        </div>
+        <div class="costs">
+          <div><span>Tr. brendshëm</span>${usd(num(s.tb))}</div>
+          <div><span>Tr. detar</span>${usd(num(s.td))}</div>
+          <div><span>Lokale</span>${usd(num(s.kl))}</div>
+          <div class="tot"><span>Totali</span>${usd(costOf(s))}</div>
+        </div>
+        ${debt !== null ? `<div class="hint" style="margin-top:6px">Paguar ${usd(num(s.paguar))} · ${debt > 0 ? '<b style="color:var(--red)">Mbetur ' + usd(debt) + '</b>' : '<b style="color:var(--ok)">Paguar plotësisht</b>'}</div>` : ''}
+        ${s.shenime ? `<div class="hint" style="margin-top:6px">📝 ${esc(s.shenime)}</div>` : ''}
+        <div class="actions">
+          ${c ? `<a href="tel:+${c.intl}">📞 Klienti</a><a class="wa" href="https://wa.me/${c.intl}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${f ? `<a href="tel:+${f.intl}">📞 Furnitori</a>` : ''}
+          <button data-edit="${esc(s.id)}">✏️ Ndrysho</button>
+          <button data-next="${esc(s.id)}">→ Hapi tjetër</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  $('#list').addEventListener('click', e => {
+    const ed = e.target.closest('[data-edit]'), nx = e.target.closest('[data-next]');
+    if (ed) openForm(items.find(s => s.id === ed.dataset.edit));
+    if (nx) {
+      const s = items.find(s => s.id === nx.dataset.next), order = Object.keys(STATUS);
+      s.status = order[Math.min(order.indexOf(s.status) + 1, order.length - 1)];
+      save(); render(); toast('Statusi: ' + STATUS[s.status]);
+    }
+  });
+  $('#q').addEventListener('input', render);
+  $('#f-status').addEventListener('change', render);
+
+  // ---------- Navigimi ----------
+  function show(view) {
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === view));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view || (view === 'v-form' && 'new' in b.dataset)));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
+    stopListening();
+    if ('new' in b.dataset) openForm(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); }
+  }));
+
+  // ---------- Forma ----------
+  const form = $('#form');
+  let editing = null;
+  function openForm(s, prefill) {
+    editing = s || null;
+    form.reset();
+    const data = Object.assign({status: 'kine', data: today()}, s || {}, prefill || {});
+    for (const el of form.elements) if (el.name && data[el.name] != null) el.value = data[el.name];
+    $('#form-title').textContent = s ? 'Ndrysho ngarkesën' : 'Ngarkesë e re';
+    $('#form-delete').style.display = s ? 'block' : 'none';
+    updateTotal(); show('v-form');
+  }
+  function updateTotal() { $('#form-total').textContent = usd(num(form.tb.value) + num(form.td.value) + num(form.kl.value)); }
+  form.addEventListener('input', updateTotal);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    if (!Object.entries(d).some(([k, v]) => !['status', 'data'].includes(k) && String(v).trim())) return toast('Plotëso të paktën një fushë');
+    if (editing) Object.assign(editing, d);
+    else items.push(Object.assign({id: uid(), created: Date.now()}, d));
+    save(); render(); show('v-list'); toast('U ruajt ✓');
+  });
+  $('#form-cancel').addEventListener('click', () => { stopListening(); show('v-list'); });
+  $('#form-delete').addEventListener('click', () => {
+    if (!editing || !confirm('Ta fshij këtë ngarkesë?')) return;
+    items = items.filter(s => s !== editing); save(); render(); show('v-list'); toast('U fshi');
+  });
+
+  // ---------- Leximi i tekstit (zë ose i ngjitur) ----------
+  const WORDS = {zero:0,një:1,nje:1,dy:2,tre:3,tri:3,katër:4,kater:4,pesë:5,pese:5,gjashtë:6,gjashte:6,shtatë:7,shtate:7,tetë:8,tete:8,nëntë:9,nente:9};
+  function parseText(text) {
+    let t = ' ' + text.toLowerCase() + ' ';
+    // shifrat e thëna me fjalë: "zero gjashtë nëntë" → "0 6 9"
+    t = t.replace(/[a-zëç]+/g, w => (w in WORDS ? String(WORDS[w]) : w));
+    t = t.replace(/(\d)\s*(?:pikë|pike|presje)\s*(\d)/g, '$1.$2').replace(/(\d),(\d)/g, '$1.$2');
+    const out = {};
+    const take = (re, fn) => { t = t.replace(re, (...m) => { fn(m); return ' · '; }); };
+    take(/(\d+(?:\.\d+)?)\s*(?:cbm|c\.b\.m|m3|m³|metra? kub[ëe]?|metër kub|kub[ëe]?)\b/g, m => out.cbm ??= m[1]);
+    take(/(\d+(?:\.\d+)?)\s*(?:kg|kile|kilogram[ëe]?|kilo)\b/g, m => out.kg ??= m[1]);
+    // dollarët: fjala para shumës tregon cilës kosto i përket
+    const money = [];
+    t = t.replace(/(?:\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:\$|usd|dollar[ëe]?|dolar[ëe]?|dollarë|dollars?))/g, (m, a, b, off, str) => {
+      money.push({v: a || b, ctx: str.slice(Math.max(0, off - 40), off)}); return ' · ';
+    });
+    for (const {v, ctx} of money) {
+      const k = /brendsh|kin[aë]|kamion|deri n[eë] port/.test(ctx) ? 'tb'
+              : /detar|deti|anije|kontejner|nga deti/.test(ctx) ? 'td'
+              : /lokal|dogan|durr[eë]s|shqip/.test(ctx) ? 'kl' : null;
+      const slot = k && !out[k] ? k : ['td', 'kl', 'tb'].find(x => !out[x]);
+      if (slot) out[slot] = v;
+    }
+    // numrat e telefonit (shifrat mund të vijnë të ndara me hapësira)
+    const phones = [];
+    for (const m of t.matchAll(/\+?\d[\d\s\-]{6,}\d/g)) {
+      const d = m[0].replace(/\D/g, '');
+      const p = phoneLink(d);
+      if (d.length >= 8 && d.length <= 14 && p) phones.push(p);
+    }
+    for (const p of phones) {
+      if (p.country === 'al' && !out.klienti) out.klienti = p.local;
+      else if (p.country === 'cn' && !out.furnitori) out.furnitori = p.local;
+      else if (!out.klienti) out.klienti = p.local;
+      else if (!out.furnitori) out.furnitori = p.local;
+    }
+    const pm = text.match(/(?:malli|produkti|mall|p[eë]rshkrimi)\s+(?:[eë]sht[eë]\s+)?([^\d,.;]{3,40})/i);
+    if (pm) out.pershkrimi = pm[1].trim().replace(/\s+(dhe|me|është|eshte)$/i, '');
+    return out;
+  }
+  const LABELS = {klienti:'Klienti', furnitori:'Furnitori', cbm:'CBM', kg:'kg', tb:'Tr. brendshëm $', td:'Tr. detar $', kl:'Kosto lokale $', pershkrimi:'Malli'};
+
+  // ---------- Dëgjimi ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false, finalText = '', target = null;
+
+  function startListening(where) {
+    if (!SR) { alert('Ky shfletues nuk e njeh zërin. Hape aplikacionin me Google Chrome (Android) ose Safari (iPhone).'); return; }
+    stopListening();
+    target = where; listening = true;
+    rec = new SR();
+    rec.lang = $('#lang').value; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finalText += r[0].transcript.trim() + '\n'; else interim += r[0].transcript;
+      }
+      onHeard(finalText, interim);
+    };
+    rec.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { alert('Lejo mikrofonin për këtë faqe te cilësimet e shfletuesit.'); stopListening(); }
+    };
+    // Chrome e ndal vetë pas heshtjes: rinise derisa përdoruesi ta ndalë
+    rec.onend = () => { if (listening) { try { rec.start(); } catch {} } else setMicUI(false); };
+    try { rec.start(); setMicUI(true); } catch { listening = false; }
+  }
+  function stopListening() {
+    if (!listening) return;
+    listening = false; try { rec && rec.stop(); } catch {}
+    setMicUI(false);
+    if (target === 'form' && finalText.trim()) applyToForm(finalText);
+  }
+  function setMicUI(on) {
+    $('#call-mic').classList.toggle('on', on && target === 'call');
+    $('#call-state').textContent = on && target === 'call' ? 'Duke dëgjuar… shtyp për ta ndalur' : 'Shtyp për të filluar';
+    $('#form-mic').textContent = on && target === 'form' ? '⏹ Ndalo dhe plotëso fushat' : '🎤 Thuaje me zë (plotësohet vetë)';
+  }
+  function onHeard(fin, interim) {
+    if (target === 'call') {
+      $('#transcript').innerHTML = esc(fin) + (interim ? `<i>${esc(interim)}</i>` : '') || '<i>…</i>';
+      showFound(parseText(fin + ' ' + interim));
+    } else if (target === 'form') {
+      $('#form-mic').textContent = '⏹ ' + (interim || fin.split('\n').filter(Boolean).pop() || 'Duke dëgjuar…');
+    }
+  }
+  function applyToForm(text) {
+    const p = parseText(text);
+    for (const [k, v] of Object.entries(p)) if (form[k] && !form[k].value) form[k].value = v;
+    form.shenime.value = (form.shenime.value ? form.shenime.value + '\n' : '') + text.trim();
+    updateTotal(); finalText = '';
+    toast(Object.keys(p).length ? 'U plotësuan: ' + Object.keys(p).map(k => LABELS[k]).join(', ') : 'U shtua te shënimet');
+  }
+
+  let found = {};
+  function showFound(p) {
+    found = p;
+    const ks = Object.keys(p);
+    $('#found').innerHTML = ks.length ? ks.map(k => `<span class="chip">${LABELS[k]}: <b>${esc(p[k])}</b></span>`).join('') : '<span class="hint">Ende asnjë numër.</span>';
+  }
+
+  $('#call-mic').addEventListener('click', () => listening && target === 'call' ? stopListening() : (finalText = finalText || '', startListening('call')));
+  $('#form-mic').addEventListener('click', () => listening && target === 'form' ? stopListening() : (finalText = '', startListening('form')));
+  $('#paste-go').addEventListener('click', () => {
+    const v = $('#paste').value.trim(); if (!v) return;
+    finalText = (finalText ? finalText + '\n' : '') + v;
+    $('#transcript').textContent = finalText; showFound(parseText(finalText));
+  });
+  $('#call-clear').addEventListener('click', () => { stopListening(); finalText = ''; $('#paste').value = ''; $('#transcript').innerHTML = '<i>Asgjë ende.</i>'; showFound({}); });
+  $('#call-create').addEventListener('click', () => {
+    stopListening();
+    const text = finalText.trim();
+    openForm(null, Object.assign({}, parseText(text), {shenime: text}));
+    finalText = ''; $('#transcript').innerHTML = '<i>Asgjë ende.</i>'; showFound({});
+  });
+
+  // ---------- Excel ----------
+  const COLS = [['klienti','Klienti'],['cbm','Malli (CBM)'],['kg','Pesha (kg)'],['tb','Transport Brendshem ($)'],['td','Transport Detar ($)'],['kl','Kosto Lokale ($)'],['total','Totali ($)'],['paguar','Paguar ($)'],['furnitori','Furnitori'],['pershkrimi','Pershkrimi'],['status','Statusi'],['data','Data'],['shenime','Shenime']];
+  const csvCell = v => /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('#export').addEventListener('click', () => {
+    const rows = [COLS.map(c => c[1])].concat(items.map(s => COLS.map(([k]) =>
+      k === 'total' ? String(costOf(s)) : k === 'status' ? (STATUS[s.status] || '') :
+      // numrat e gjatë si tekst, që Excel-i të mos i kthejë në 1.57E+10
+      (k === 'klienti' || k === 'furnitori') && s[k] ? '="' + s[k] + '"' : String(s[k] ?? ''))));
+    download(`ngarkesat-${today()}.csv`, '﻿sep=,\n' + rows.map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv;charset=utf-8');
+  });
+
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '').replace(/^sep=.\r?\n/i, '');
+    const first = text.split('\n')[0];
+    const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : (first.includes('\t') ? '\t' : ',');
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cell); cell = ''; }
+      else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (ch !== '\r') cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
+  const HEAD = [[/klient/, 'klienti'], [/malli|cbm|vellim/, 'cbm'], [/pesh|kg/, 'kg'], [/brendsh/, 'tb'], [/detar/, 'td'], [/lokal/, 'kl'], [/paguar/, 'paguar'], [/furnitor/, 'furnitori'], [/pershkrim/, 'pershkrimi'], [/status/, 'status'], [/^data|date/, 'data'], [/shenim/, 'shenime']];
+  $('#import-btn').addEventListener('click', () => $('#import').click());
+  $('#import').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const rows = parseCSV(await file.text()).filter(r => r.some(c => c.trim()));
+    if (rows.length < 2) return toast('Skedari është bosh');
+    const map = rows[0].map(h => (HEAD.find(([re]) => re.test(norm(h))) || [])[1]);
+    if (!map.some(Boolean)) return toast('Nuk i njoha kolonat');
+    const revStatus = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [norm(v), k]));
+    let n = 0;
+    for (const r of rows.slice(1)) {
+      const s = {id: uid(), created: Date.now() + n, status: 'kine', data: today()};
+      map.forEach((k, i) => {
+        if (!k) return;
+        let v = (r[i] || '').trim().replace(/^="?|"$/g, '');
+        if (['cbm', 'kg', 'tb', 'td', 'kl', 'paguar'].includes(k)) v = v ? String(num(v)) : '';
+        if (k === 'status') v = revStatus[norm(v)] || 'kine';
+        s[k] = v;
+      });
+      items.push(s); n++;
+    }
+    save(); render(); show('v-list'); toast(`U sollën ${n} ngarkesa ✓`); e.target.value = '';
+  });
+
+  // ---------- Kopje rezervë ----------
+  $('#backup').addEventListener('click', () => download(`erso-kopje-${today()}.json`, JSON.stringify({app: 'erso-ngarkesat', v: 1, items}, null, 1), 'application/json'));
+  $('#restore-btn').addEventListener('click', () => $('#restore').click());
+  $('#restore').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const d = JSON.parse(await file.text());
+      if (!Array.isArray(d.items)) throw 0;
+      if (!confirm(`Kopja ka ${d.items.length} ngarkesa. Të zëvendësojnë ato që janë tani (${items.length})?`)) return;
+      items = d.items; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
+    } catch { toast('Skedari nuk është kopje e vlefshme'); }
+    e.target.value = '';
+  });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  render();
+  window.__erso = {parseText}; // për testim
+})();
+</script>
+</body>
+</html>
