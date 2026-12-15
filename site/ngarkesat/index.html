@@ -1208,6 +1208,8 @@
       if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) return toast('Ngjit linkun që mbaron me /exec');
       cfg = {url, key: linkKey(), rev: 0, snap: {}}; saveCfg(); setSync('busy');
       await sync();
+      // Mund të ketë nisur një kontroll tjetër ndërkohë (çdo 20 sek, ose kur kthehesh te dritarja): prit sa të mbarojë
+      for (let i = 0; i < 300 && (syncing || syncState === 'busy'); i++) await new Promise(r => setTimeout(r, 200));
       if (syncState === 'ok') toast('☁️ U lidh! Ngarkesat u dërguan te Google Sheet'); else { const msg = $('#sync').title; cfg = null; saveCfg(); setSync(''); ask('Nuk u lidh: ' + (msg || 'kontrollo linkun') + '. Sigurohu që te Deploy zgjodhe "Anyone" dhe që linkun e kopjove të plotë.', true); }
       renderLink();
     }
