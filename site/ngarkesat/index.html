@@ -91,6 +91,8 @@
   .pick{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
   .pick input{width:22px;height:22px;flex:none}
   #cont-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .wa-btn{flex:none;background:#e3f6ea;color:#127a3e;font-weight:700;font-size:14px;padding:9px 12px;border-radius:8px;text-decoration:none}
+  .wa-btn.sent{background:#eef0f3;color:var(--muted)}
   .mode{font-size:13px;color:var(--muted);font-weight:600}
   .modal{position:fixed;inset:0;background:rgba(10,12,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
   .modal[hidden]{display:none}
@@ -389,6 +391,23 @@
     return {intl: d.replace(/^00/, ''), local: d, country: '?'};
   }
 
+  // ---------- Mesazhi WhatsApp: shkruhet vetë sipas statusit ----------
+  const dmy = d => d ? d.split('-').reverse().join('.') : '';
+  function waText(s) {
+    const k = contOf(s), what = [s.pershkrimi, s.cbm && fmt(num(s.cbm)) + ' CBM'].filter(Boolean).join(', ');
+    const mall = what ? `Malli juaj (${what})` : 'Malli juaj';
+    let t;
+    if (k && k.status === 'mberritur') t = `${mall} ka mbërritur! Mund të kaloni ta merrni.`;
+    else if (k && k.status === 'mbyllur') t = `${mall} është nisur me ${k.menyra === 'ajror' ? 'avion' : k.menyra === 'tren' ? 'tren' : 'kontejnerin ' + k.emri}${k.eta ? ' dhe arrin rreth ' + dmy(k.eta) : ''}.`;
+    else if (k || s.status === 'kontejner') t = `${mall} është ngarkuar${k && k.menyra !== 'ajror' ? ' në kontejnerin ' + k.emri : ''}. Do t'ju njoftojmë kur të niset.`;
+    else if (s.status === 'magazine') t = `${mall} ka hyrë në magazinën tonë në Kinë${s.kg ? ' (' + fmt(num(s.kg)) + ' kg)' : ''}. Do t'ju njoftojmë kur të ngarkohet.`;
+    else t = `${mall} është te furnitori. Do t'ju njoftojmë kur të hyjë në magazinë.`;
+    const debt = num(s.paguar) ? costOf(s) - num(s.paguar) : 0;
+    if (debt > 0) t += `\nMbetur për të paguar: ${usd(debt)}.`;
+    return `Përshëndetje! ${t}\nERSO Group`;
+  }
+  const waLink = s => { const c = phoneLink(s.klienti); return c ? `https://wa.me/${c.intl}?text=${encodeURIComponent(waText(s))}` : ''; };
+
   // ---------- Lista ----------
   function render() {
     const q = $('#q').value.trim().toLowerCase();
@@ -433,7 +452,7 @@
         ${debt !== null ? `<div class="hint" style="margin-top:6px">Paguar ${usd(num(s.paguar))} · ${debt > 0 ? '<b style="color:var(--red)">Mbetur ' + usd(debt) + '</b>' : '<b style="color:var(--ok)">Paguar plotësisht</b>'}</div>` : ''}
         ${s.shenime ? `<div class="hint" style="margin-top:6px">📝 ${esc(s.shenime)}</div>` : ''}
         <div class="actions">
-          ${c ? `<a href="tel:+${c.intl}">📞 Klienti</a><a class="wa" href="https://wa.me/${c.intl}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${c ? `<a href="tel:+${c.intl}">📞 Klienti</a><a class="wa" href="${esc(waLink(s))}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
           ${f ? `<a href="tel:+${f.intl}">📞 Furnitori</a>` : ''}
           <button data-edit="${esc(s.id)}">✏️ Ndrysho</button>
           ${k ? '' : `<button data-put="${esc(s.id)}" style="background:#e6f0fa;color:var(--blue)">📦 Fute në kontejner</button>`}
@@ -597,6 +616,13 @@
           ${locked ? `<button data-act="reopen">🔓 Rihape</button>` : ''}
         </div>
       </div>
+      ${L.ss.length ? `<div class="card">
+        <h2>📣 Njofto klientët</h2>
+        <p class="hint" style="margin-bottom:6px">Shtyp WhatsApp te secili: mesazhi del i shkruar gati${c.status === 'mbyllur' ? ' (u nis' + (c.eta ? ', arrin ' + esc(dmy(c.eta)) : '') + ')' : c.status === 'mberritur' ? ' (mbërriti)' : ' (u ngarkua)'}. Ti vetëm shtyp Send.</p>
+        ${L.ss.map(s => { const sent = c.sent && c.sent.key === c.status && c.sent.ids.includes(s.id), l = waLink(s);
+          return `<div class="row"><div><b>${esc(s.klienti) || 'Pa numër'}</b><small>${esc(s.pershkrimi) || ''}</small></div>
+          ${l ? `<a class="wa-btn${sent ? ' sent' : ''}" data-wa="${esc(s.id)}" href="${esc(l)}" target="_blank" rel="noopener">${sent ? '✓ U njoftua' : '💬 WhatsApp'}</a>` : '<small>shto numrin</small>'}</div>`; }).join('')}
+      </div>` : ''}
       <div class="card">
         <h2>Të dhënat</h2>
         <form class="grid" id="cont-form" onsubmit="return false">
@@ -670,6 +696,14 @@
         items.forEach(s => { if (s.kontejner === c.id) { s.kontejner = ''; if (s.status === 'kontejner') s.status = 'magazine'; } });
         conts = conts.filter(x => x !== c); curCont = null; save(); renderConts(); toast('Kontejneri u fshi'); break;
     }
+  });
+  // shëno ✓ kë ke njoftuar (rinis kur ndryshon statusi i kontejnerit)
+  $('#v-cont').addEventListener('click', e => {
+    const a = e.target.closest('[data-wa]'); if (!a) return;
+    const c = conts.find(c => c.id === curCont); if (!c) return;
+    if (!c.sent || c.sent.key !== c.status) c.sent = {key: c.status, ids: []};
+    if (!c.sent.ids.includes(a.dataset.wa)) c.sent.ids.push(a.dataset.wa);
+    save(); a.classList.add('sent'); a.textContent = '✓ U njoftua';
   });
   $('#v-cont').addEventListener('change', e => {
     const f = e.target.closest('#cont-form'); if (!f) return;
