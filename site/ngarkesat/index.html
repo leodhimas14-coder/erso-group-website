@@ -120,6 +120,13 @@
   .bday button:focus-visible{outline:3px solid #ffe3a3;outline-offset:3px}
   @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){.bday .in{animation:none}}
+  .debt-bar{display:block;width:100%;text-align:left;background:#fff6f7;border:1px solid #f3cdd2;color:var(--red-dark);margin-bottom:12px}
+  .owe{font-size:24px;font-weight:800;color:var(--red)}
+  .quote-res{background:#fff6f7;border:1px solid #f3cdd2;border-radius:10px;padding:12px;margin:10px 0;text-align:center}
+  .quote-res b{display:block;font-size:30px;color:var(--red)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .grid3 label,.grid2 label{font-size:13px;font-weight:600;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
   @media(min-width:760px){.list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.list .card{margin:0}}
 </style>
 </head>
@@ -147,6 +154,7 @@
       </select>
       <select id="f-status">
         <option value="">Çdo status</option>
+        <option value="borxh">💰 Kush më detyrohet</option>
         <option value="furnitor">🏭 Te furnitori</option>
         <option value="magazine">🏬 Në magazinë</option>
         <option value="kontejner">📦 Në kontejner</option>
@@ -179,6 +187,9 @@
           </label>
           <label>Klienti (telefon)
             <input name="klienti" inputmode="tel" placeholder="069…">
+          </label>
+          <label>Kodi i klientit
+            <input name="kodi" placeholder="ERSO-001" autocapitalize="characters">
           </label>
           <label>Furnitori (telefon / WeChat)
             <input name="furnitori" inputmode="tel" placeholder="157…">
@@ -234,6 +245,30 @@
 
   <!-- ============ TELEFONATA ============ -->
   <section class="view" id="v-call">
+    <div class="card" id="quote">
+      <h2>💵 Ofertë e shpejtë</h2>
+      <div class="grid3">
+        <label>Transporti<select id="q-mode"><option value="detar">🚢 Detar</option><option value="ajror">✈️ Ajror</option><option value="tren">🚆 Tren</option></select></label>
+        <label>CBM<input id="q-cbm" inputmode="decimal" placeholder="2"></label>
+        <label>kg<input id="q-kg" inputmode="decimal" placeholder="300"></label>
+      </div>
+      <div class="quote-res" id="q-res"></div>
+      <label class="hint" style="display:block;font-weight:600">Numri i klientit (s'është i detyrueshëm)<input id="q-tel" inputmode="tel" placeholder="069…" style="margin-top:4px"></label>
+      <div class="row-btns">
+        <a class="wa-btn" id="q-wa" style="flex:1;text-align:center;padding:11px" target="_blank" rel="noopener">💬 Dërgo ofertën</a>
+        <button class="ghost" id="q-new">➕ Krijo ngarkesë</button>
+      </div>
+      <details style="margin-top:10px">
+        <summary>⚙️ Tarifat e mia</summary>
+        <div class="grid2">
+          <label>🚢 Detar $ / CBM<input data-rate="detar" inputmode="decimal"></label>
+          <label>🚆 Tren $ / CBM<input data-rate="tren" inputmode="decimal"></label>
+          <label>✈️ Ajror $ / kg<input data-rate="ajror" inputmode="decimal"></label>
+          <label>Minimumi (CBM)<input data-rate="min" inputmode="decimal" placeholder="1"></label>
+        </div>
+        <p class="hint" style="margin-top:6px">Ruhen vetë dhe i sheh edhe vëllai. Ajrore: llogaritet me peshën e tarifueshme (më e madhja mes kg dhe CBM × 167).</p>
+      </details>
+    </div>
     <div class="card center">
       <h2>Shënime nga telefonata</h2>
       <p class="hint">Vendose telefonatën në altoparlant (ose fol pas telefonatës) dhe shtyp butonin. Aplikacioni shkruan çfarë dëgjon dhe gjen vetë numrat e telefonit, CBM, kg dhe dollarët.</p>
@@ -347,7 +382,11 @@
   items.forEach(fixStatus);
   let conts = [];
   try { conts = JSON.parse(localStorage.getItem(CKEY)) || []; } catch { conts = []; }
-  const saveLocal = () => { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CKEY, JSON.stringify(conts)); };
+  const OKEY = 'erso-tarifat-v1';
+  let opts = [];
+  try { opts = JSON.parse(localStorage.getItem(OKEY)) || []; } catch { opts = []; }
+  const rates = () => opts.find(o => o.id === 'tarifat') || {};
+  const saveLocal = () => { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CKEY, JSON.stringify(conts)); localStorage.setItem(OKEY, JSON.stringify(opts)); };
   const save = () => { saveLocal(); syncSoon(); };
   const contOf = s => s && s.kontejner ? conts.find(c => c.id === s.kontejner) : null;
   const isLocked = s => { const c = contOf(s); return !!c && c.status !== 'hapur'; };
@@ -404,6 +443,76 @@
     return {intl: d.replace(/^00/, ''), local: d, country: '?'};
   }
 
+  // ---------- Oferta e shpejtë ----------
+  function quote() {
+    const md = $('#q-mode').value, r = rates(), cbm = num($('#q-cbm').value), kg = num($('#q-kg').value);
+    const rate = num(r[md]);
+    if (!rate) return {md, cbm, kg, total: 0, why: `Vendos tarifën ${MODES[md].l.toLowerCase()} te ⚙️ Tarifat e mia`};
+    if (md === 'ajror') { const ch = chargeable({kg, cbm}); return {md, cbm, kg, total: ch * rate, why: `${fmt(ch)} kg × ${usd(rate)}`}; }
+    const base = Math.max(cbm, num(r.min)); return {md, cbm, kg, total: base * rate, why: `${fmt(base)} CBM × ${usd(rate)}${cbm < num(r.min) ? ' (minimumi)' : ''}`};
+  }
+  function renderQuote() {
+    const Q = quote(), has = Q.total > 0 && (Q.cbm || Q.kg);
+    $('#q-res').innerHTML = has ? `<b>${usd(Q.total)}</b><span class="hint">${esc(Q.why)}</span>` : `<span class="hint">${Q.total ? 'Shkruaj CBM ose kg' : esc(Q.why)}</span>`;
+    const p = phoneLink($('#q-tel').value);
+    const text = `Përshëndetje! Oferta për transportin nga Kina në Shqipëri (${MODES[Q.md].l.toLowerCase()}):\n${[Q.cbm && fmt(Q.cbm) + ' CBM', Q.kg && fmt(Q.kg) + ' kg'].filter(Boolean).join(', ')}\nÇmimi: ${usd(Q.total)}\nERSO Group`;
+    $('#q-wa').href = `https://wa.me/${p ? p.intl : ''}?text=${encodeURIComponent(text)}`;
+    $('#q-wa').style.opacity = has ? 1 : .45; $('#q-wa').style.pointerEvents = has ? '' : 'none';
+  }
+  function fillRates() { const r = rates(); document.querySelectorAll('[data-rate]').forEach(i => { if (document.activeElement !== i) i.value = r[i.dataset.rate] || ''; }); renderQuote(); }
+  $('#quote').addEventListener('input', e => {
+    const k = e.target.dataset.rate;
+    if (k) { let r = opts.find(o => o.id === 'tarifat'); if (!r) opts.push(r = {id: 'tarifat'}); r[k] = e.target.value.trim(); save(); }
+    renderQuote();
+  });
+  $('#quote').addEventListener('change', renderQuote);
+  $('#q-new').addEventListener('click', () => {
+    const Q = quote();
+    openForm(null, {menyra: Q.md, cbm: Q.cbm ? String(Q.cbm) : '', kg: Q.kg ? String(Q.kg) : '', klienti: $('#q-tel').value.trim(), td: Q.total ? String(Math.round(Q.total * 100) / 100) : ''});
+    if (form.klienti.value) ensureCode();
+  });
+
+  // ---------- Kush më detyrohet: totali minus ç'ka paguar, sipas klientit ----------
+  const owed = s => Math.round((costOf(s) - num(s.paguar)) * 100) / 100;
+  function debts(q = '', md = '') {
+    const by = {};
+    items.filter(s => owed(s) > 0 && (!md || modeOf(s) === md)).forEach(s => {
+      const key = s.kodi || phoneKey(s.klienti) || s.klienti || '—';
+      (by[key] = by[key] || {kodi: s.kodi, klienti: s.klienti, list: [], total: 0}).list.push(s);
+      by[key].total += owed(s);
+      if (!by[key].klienti && s.klienti) by[key].klienti = s.klienti;
+    });
+    const groups = Object.values(by).filter(g => !q || [g.kodi, g.klienti, ...g.list.map(s => s.pershkrimi)].join(' ').toLowerCase().includes(q)).sort((a, b) => b.total - a.total);
+    return {groups, total: groups.reduce((a, g) => a + g.total, 0)};
+  }
+  function remindText(g) {
+    const what = g.list.map(s => `• ${s.pershkrimi || 'ngarkesa'}${s.cbm ? ' (' + fmt(num(s.cbm)) + ' CBM)' : ''}: ${usd(owed(s))}`).join('\n');
+    return `Përshëndetje! Ju kujtojmë se keni për të paguar ${usd(g.total)}:\n${what}\nFaleminderit! ERSO Group`;
+  }
+  function renderDebts(q, md) {
+    const D = debts(q, md);
+    const all = D.groups.flatMap(g => g.list);
+    $('#t-cbm').textContent = fmt(all.reduce((a, s) => a + num(s.cbm), 0)); $('#t-kg').textContent = fmt(all.reduce((a, s) => a + num(s.kg), 0)); $('#t-usd').textContent = usd(D.total);
+    if (!D.groups.length) { $('#list').innerHTML = '<div class="empty">🎉 Askush nuk të detyrohet.</div>'; return; }
+    $('#list').innerHTML = D.groups.map(g => {
+      const c = phoneLink(g.klienti);
+      return `<div class="card">
+        <div class="ship-head"><div><div class="desc">${esc(g.kodi || g.klienti || 'Pa klient')}</div><div class="client">${g.kodi ? esc(g.klienti || '') : ''}</div></div><div class="owe">${usd(g.total)}</div></div>
+        ${g.list.map(s => `<div class="row"><div><b>${esc(s.pershkrimi) || 'Pa përshkrim'}</b><small>Totali ${usd(costOf(s))} · paguar ${usd(num(s.paguar))}</small></div><button data-edit="${esc(s.id)}">${usd(owed(s))} ✏️</button></div>`).join('')}
+        <div class="actions">${c ? `<a href="tel:+${c.intl}">📞 Telefono</a><a class="wa" href="https://wa.me/${c.intl}?text=${encodeURIComponent(remindText(g))}" target="_blank" rel="noopener">💬 Kujto me WhatsApp</a>` : '<span class="hint">Shto numrin e klientit për ta kujtuar.</span>'}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---------- Kodi i klientit: i njëjti klient = i njëjti kod; klient i ri = numri tjetër ----------
+  const phoneKey = v => { const p = phoneLink(v); return p ? p.intl : ''; };
+  function codeFor(phone, exceptId) {
+    const pk = phoneKey(phone);
+    if (pk) { const same = items.find(x => x.id !== exceptId && x.kodi && phoneKey(x.klienti) === pk); if (same) return same.kodi; }
+    const max = items.reduce((m, x) => { const n = /^ERSO-(\d+)$/i.exec(x.kodi || ''); return n ? Math.max(m, +n[1]) : m; }, 0);
+    return 'ERSO-' + String(max + 1).padStart(3, '0');
+  }
+
   // ---------- Mesazhi WhatsApp: shkruhet vetë sipas statusit ----------
   const dmy = d => d ? d.split('-').reverse().join('.') : '';
   function waText(s) {
@@ -414,7 +523,7 @@
     else if (k && k.status === 'mbyllur') t = `${mall} është nisur me ${k.menyra === 'ajror' ? 'avion' : k.menyra === 'tren' ? 'tren' : 'kontejnerin ' + k.emri}${k.eta ? ' dhe arrin rreth ' + dmy(k.eta) : ''}.`;
     else if (k || s.status === 'kontejner') t = `${mall} është ngarkuar${k && k.menyra !== 'ajror' ? ' në kontejnerin ' + k.emri : ''}. Do t'ju njoftojmë kur të niset.`;
     else if (s.status === 'magazine') t = `${mall} ka hyrë në magazinën tonë në Kinë${s.kg ? ' (' + fmt(num(s.kg)) + ' kg)' : ''}. Do t'ju njoftojmë kur të ngarkohet.`;
-    else t = `${mall} është te furnitori. Do t'ju njoftojmë kur të hyjë në magazinë.`;
+    else t = `${mall} është te furnitori. Do t'ju njoftojmë kur të hyjë në magazinë.${s.kodi ? `\nKodi juaj: ${s.kodi}. Thuajini furnitorit ta shkruajë mbi çdo kuti.` : ''}`;
     const debt = num(s.paguar) ? costOf(s) - num(s.paguar) : 0;
     if (debt > 0) t += `\nMbetur për të paguar: ${usd(debt)}.`;
     return `Përshëndetje! ${t}\nERSO Group`;
@@ -425,21 +534,24 @@
   function render() {
     const q = $('#q').value.trim().toLowerCase();
     const st = $('#f-status').value, md = $('#f-mode').value;
+    if (st === 'borxh') return renderDebts(q, md);
     const shown = items
       .filter(s => !st || s.status === st)
       .filter(s => !md || modeOf(s) === md)
-      .filter(s => !q || [s.klienti, s.furnitori, s.pershkrimi, s.shenime, (contOf(s) || {}).emri].join(' ').toLowerCase().includes(q))
+      .filter(s => !q || [s.klienti, s.kodi, s.furnitori, s.pershkrimi, s.shenime, (contOf(s) || {}).emri].join(' ').toLowerCase().includes(q))
       .sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.created - a.created);
 
     $('#t-cbm').textContent = fmt(shown.reduce((a, s) => a + num(s.cbm), 0));
     $('#t-kg').textContent = fmt(shown.reduce((a, s) => a + num(s.kg), 0));
     $('#t-usd').textContent = usd(shown.reduce((a, s) => a + costOf(s), 0));
 
+    const D = debts();
+    const debtBar = !q && !st && D.total > 0 ? `<button class="debt-bar" data-debts>💰 Të papaguara: <b>${usd(D.total)}</b> nga ${D.groups.length} klient${D.groups.length === 1 ? '' : 'ë'} →</button>` : '';
     if (!shown.length) {
       $('#list').innerHTML = `<div class="empty">${items.length ? 'Asnjë ngarkesë me këtë kërkim.' : 'Ende pa ngarkesa.<br><br>Shtyp <b>➕ E re</b>, ose te <b>Excel</b> sill tabelën që ke.'}</div>`;
       return;
     }
-    $('#list').innerHTML = shown.map(s => {
+    $('#list').innerHTML = debtBar + shown.map(s => {
       const c = phoneLink(s.klienti), f = phoneLink(s.furnitori);
       const debt = num(s.paguar) ? costOf(s) - num(s.paguar) : null;
       const m = MODES[modeOf(s)], k = contOf(s);
@@ -447,7 +559,7 @@
         <div class="mode">${m.ic} ${m.l}${k ? ` · <a href="#" data-cont="${esc(k.id)}">📦 ${esc(k.emri)}${k.status === 'mbyllur' ? ' 🔒 mbyllur' : k.status === 'mberritur' ? ' ✓ mbërriti' : ''}</a>` : ''}</div>
         <div class="ship-head">
           <div><div class="desc">${esc(s.pershkrimi) || '<span style="color:var(--muted)">Pa përshkrim</span>'}</div>
-          <div class="client">Klienti: ${esc(s.klienti) || '—'}${s.data ? ' · ' + esc(s.data) : ''}</div></div>
+          <div class="client">${s.kodi ? `<b style="color:var(--ink)">${esc(s.kodi)}</b> · ` : ''}Klienti: ${esc(s.klienti) || '—'}${s.data ? ' · ' + esc(s.data) : ''}</div></div>
           <span class="badge b-${esc(s.status)}">${STATUS[s.status] || ''}</span>
         </div>
         <div class="facts">
@@ -479,6 +591,7 @@
     const ed = e.target.closest('[data-edit]'), nx = e.target.closest('[data-next]'), co = e.target.closest('[data-cont]'), pu = e.target.closest('[data-put]');
     if (co) { e.preventDefault(); openCont(co.dataset.cont); return; }
     if (pu) { putInContainer(items.find(s => s.id === pu.dataset.put)); return; }
+    if (e.target.closest('[data-debts]')) { $('#f-status').value = 'borxh'; render(); window.scrollTo(0, 0); return; }
     if (ed) openForm(items.find(s => s.id === ed.dataset.edit));
     if (nx) {
       const s = items.find(s => s.id === nx.dataset.next);
@@ -499,7 +612,7 @@
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
     stopListening();
     curCont = null;
-    if ('new' in b.dataset) openDraftOrNew(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); if (b.dataset.view === 'v-more') renderLink(); }
+    if ('new' in b.dataset) openDraftOrNew(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); if (b.dataset.view === 'v-more') renderLink(); if (b.dataset.view === 'v-call') fillRates(); }
   }));
 
   // ---------- Forma ----------
@@ -557,11 +670,15 @@
   form.addEventListener('change', saveDraft);
   $('#draft-reset').addEventListener('click', () => { clearDraft(); openForm(); });
   form.menyra.addEventListener('change', () => { fillContSelect(form.kontejner.value); updateTotal(); });
+  function ensureCode() { if (form.klienti.value.trim() && !form.kodi.value.trim() && !form.kodi.disabled) { form.kodi.value = codeFor(form.klienti.value, editing && editing.id); saveDraft(); } }
+  form.klienti.addEventListener('change', ensureCode);
   $('#lock-open').addEventListener('click', () => openCont(editing.kontejner));
   form.addEventListener('submit', e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(form));
     if (isLocked(editing)) return;
+    if (d.klienti.trim() && !d.kodi.trim()) d.kodi = codeFor(d.klienti, editing && editing.id);
+    d.kodi = d.kodi.trim().toUpperCase();
     if (!Object.entries(d).some(([k, v]) => !['status', 'data', 'menyra', 'kontejner'].includes(k) && String(v).trim())) return toast('Plotëso të paktën një fushë');
     if (d.kontejner && (!editing || editing.kontejner !== d.kontejner)) d.status = 'kontejner';
     if (!d.kontejner && d.status === 'kontejner') d.status = 'magazine';
@@ -822,7 +939,7 @@
     if (p.menyra && !form.menyra.disabled) { form.menyra.value = p.menyra; fillContSelect(form.kontejner.value); }
     for (const [k, v] of Object.entries(p)) if (k !== 'menyra' && form[k] && !form[k].value) form[k].value = v;
     form.shenime.value = (form.shenime.value ? form.shenime.value + '\n' : '') + text.trim();
-    updateTotal(); saveDraft(); finalText = '';
+    ensureCode(); updateTotal(); saveDraft(); finalText = '';
     toast(Object.keys(p).length ? 'U plotësuan: ' + Object.keys(p).map(k => LABELS[k]).join(', ') : 'U shtua te shënimet');
   }
 
@@ -849,7 +966,7 @@
   });
 
   // ---------- Excel ----------
-  const COLS = [['menyra','Transporti'],['kontejner','Kontejneri'],['klienti','Klienti'],['cbm','Malli (CBM)'],['kg','Pesha (kg)'],['tb','Transport Brendshem ($)'],['td','Transport Detar ($)'],['kl','Kosto Lokale ($)'],['total','Totali ($)'],['paguar','Paguar ($)'],['furnitori','Furnitori'],['pershkrimi','Pershkrimi'],['status','Statusi'],['data','Data'],['shenime','Shenime']];
+  const COLS = [['menyra','Transporti'],['kontejner','Kontejneri'],['klienti','Klienti'],['kodi','Kodi'],['cbm','Malli (CBM)'],['kg','Pesha (kg)'],['tb','Transport Brendshem ($)'],['td','Transport Detar ($)'],['kl','Kosto Lokale ($)'],['total','Totali ($)'],['paguar','Paguar ($)'],['furnitori','Furnitori'],['pershkrimi','Pershkrimi'],['status','Statusi'],['data','Data'],['shenime','Shenime']];
   const csvCell = v => /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   function download(name, text, type) {
     const a = document.createElement('a');
@@ -882,7 +999,7 @@
     return rows;
   }
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
-  const HEAD = [[/^transport$|transporti$|menyra/, 'menyra'], [/kontejner|container/, 'kontejner'], [/klient/, 'klienti'], [/malli|cbm|vellim/, 'cbm'], [/pesh|kg/, 'kg'], [/brendsh/, 'tb'], [/detar/, 'td'], [/lokal/, 'kl'], [/paguar/, 'paguar'], [/furnitor/, 'furnitori'], [/pershkrim/, 'pershkrimi'], [/status/, 'status'], [/^data|date/, 'data'], [/shenim/, 'shenime']];
+  const HEAD = [[/^kodi/, 'kodi'], [/^transport$|transporti$|menyra/, 'menyra'], [/kontejner|container/, 'kontejner'], [/klient/, 'klienti'], [/malli|cbm|vellim/, 'cbm'], [/pesh|kg/, 'kg'], [/brendsh/, 'tb'], [/detar/, 'td'], [/lokal/, 'kl'], [/paguar/, 'paguar'], [/furnitor/, 'furnitori'], [/pershkrim/, 'pershkrimi'], [/status/, 'status'], [/^data|date/, 'data'], [/shenim/, 'shenime']];
   $('#import-btn').addEventListener('click', () => $('#import').click());
   $('#import').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -915,7 +1032,7 @@
   });
 
   // ---------- Kopje rezervë ----------
-  $('#backup').addEventListener('click', () => download(`erso-kopje-${today()}.json`, JSON.stringify({app: 'erso-ngarkesat', v: 2, items, conts}, null, 1), 'application/json'));
+  $('#backup').addEventListener('click', () => download(`erso-kopje-${today()}.json`, JSON.stringify({app: 'erso-ngarkesat', v: 3, items, conts, opts}, null, 1), 'application/json'));
   $('#restore-btn').addEventListener('click', () => $('#restore').click());
   $('#restore').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -923,7 +1040,7 @@
       const d = JSON.parse(await file.text());
       if (!Array.isArray(d.items)) throw 0;
       if (!(await ask(`Kopja ka ${d.items.length} ngarkesa. Të zëvendësojnë ato që janë tani (${items.length})?`))) return;
-      items = d.items; items.forEach(fixStatus); conts = Array.isArray(d.conts) ? d.conts : []; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
+      items = d.items; items.forEach(fixStatus); conts = Array.isArray(d.conts) ? d.conts : []; if (Array.isArray(d.opts)) opts = d.opts; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
     } catch { toast('Skedari nuk është kopje e vlefshme'); }
     e.target.value = '';
   });
@@ -976,6 +1093,7 @@
     const m = {};
     items.forEach(s => m['item:' + s.id] = JSON.stringify(s));
     conts.forEach(c => m['cont:' + c.id] = JSON.stringify(c));
+    opts.forEach(o => m['opt:' + o.id] = JSON.stringify(o));
     return m;
   };
   let syncing = false, again = false, syncTimer = null, syncState = '';
@@ -1004,7 +1122,7 @@
       for (const k in sent) { if (sent[k] === null) delete cfg.snap[k]; else cfg.snap[k] = sent[k]; }
       const cur = stateMap(); let changed = false;
       for (const rec of res.records || []) {
-        const k = rec.t + ':' + rec.id, arr = rec.t === 'item' ? items : conts;
+        const k = rec.t + ':' + rec.id, arr = rec.t === 'item' ? items : rec.t === 'opt' ? opts : conts;
         if ((cur[k] ?? null) !== (cfg.snap[k] ?? null)) continue; // e ndryshove ndërkohë: dërgohet herën tjetër
         const i = arr.findIndex(x => x.id === rec.id);
         if (rec.del) { if (i >= 0) { arr.splice(i, 1); changed = true; } delete cfg.snap[k]; continue; }
@@ -1013,7 +1131,7 @@
         cfg.snap[k] = j;
       }
       cfg.rev = res.rev; cfg.last = Date.now(); saveCfg();
-      if (changed) { items.forEach(fixStatus); saveLocal(); refreshView(); }
+      if (changed) { items.forEach(fixStatus); saveLocal(); refreshView(); fillRates(); }
       setSync('ok');
     } catch (e) {
       setSync('err', e.message);
