@@ -74,6 +74,19 @@
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
   .toast.show{opacity:1}
   details summary{cursor:pointer;font-weight:600;margin:6px 0}
+  .b-hapur{background:#e4f4ea;color:var(--ok)} .b-mbyllur{background:#e6e8ec;color:var(--ink)}
+  .bar{height:12px;background:#eef0f3;border-radius:6px;overflow:hidden;margin:8px 0 4px}
+  .bar i{display:block;height:100%;background:var(--ok);border-radius:6px}
+  .bar.full i{background:var(--warn)} .bar.over i{background:var(--red)}
+  .lock{background:#fff3df;border:1px solid #f0d29c;border-radius:8px;padding:10px;font-size:14px;margin-bottom:12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+  .row:first-child{border-top:0}
+  .row small{color:var(--muted);display:block}
+  .row button{padding:7px 10px;font-size:13px}
+  .pick{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+  .pick input{width:22px;height:22px;flex:none}
+  #cont-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mode{font-size:13px;color:var(--muted);font-weight:600}
   @media(min-width:760px){.list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.list .card{margin:0}}
 </style>
 </head>
@@ -93,10 +106,16 @@
   <section class="view active" id="v-list">
     <div class="toolbar">
       <input id="q" type="search" placeholder="Kërko: numër, mall, furnitor…">
+      <select id="f-mode">
+        <option value="">🚢✈️🚆 Të gjitha</option>
+        <option value="detar">🚢 Detar</option>
+        <option value="ajror">✈️ Ajror</option>
+        <option value="tren">🚆 Tren</option>
+      </select>
       <select id="f-status">
         <option value="">Të gjitha</option>
         <option value="kine">Në Kinë</option>
-        <option value="det">Në det</option>
+        <option value="det">Në rrugë</option>
         <option value="mberritur">Mbërritur</option>
         <option value="dorezuar">Dorëzuar</option>
       </select>
@@ -109,8 +128,19 @@
     <div class="card">
       <h2 id="form-title">Ngarkesë e re</h2>
       <button type="button" class="ghost" id="form-mic" style="width:100%;margin-bottom:12px">🎤 Thuaje me zë (plotësohet vetë)</button>
+      <div class="lock" id="form-lock" style="display:none">🔒 Kjo ngarkesë është në kontejnerin <b id="lock-name"></b>, që është i mbyllur. <button type="button" class="ghost" id="lock-open" style="margin-top:8px;width:100%">Hape kontejnerin për ta rregulluar</button></div>
       <form id="form" autocomplete="off">
         <div class="grid">
+          <label>Transporti
+            <select name="menyra">
+              <option value="detar">🚢 Detar</option>
+              <option value="ajror">✈️ Ajror</option>
+              <option value="tren">🚆 Me tren</option>
+            </select>
+          </label>
+          <label>Kontejneri
+            <select name="kontejner"></select>
+          </label>
           <label class="full">Përshkrimi i mallit
             <input name="pershkrimi" placeholder="p.sh. Bateri, Mulli kafe">
           </label>
@@ -129,7 +159,7 @@
           <label>Transport brendshëm ($)
             <input name="tb" inputmode="decimal" placeholder="0">
           </label>
-          <label>Transport detar ($)
+          <label><span id="td-label">Transport detar ($)</span>
             <input name="td" inputmode="decimal" placeholder="0">
           </label>
           <label>Kosto lokale ($)
@@ -138,7 +168,7 @@
           <label>Statusi
             <select name="status">
               <option value="kine">Në Kinë</option>
-              <option value="det">Në det</option>
+              <option value="det">Në rrugë</option>
               <option value="mberritur">Mbërritur</option>
               <option value="dorezuar">Dorëzuar</option>
             </select>
@@ -152,15 +182,22 @@
           <label class="full">Shënime
             <textarea name="shenime" placeholder="Çfarë u tha në telefon, kontejneri, afati…"></textarea>
           </label>
+          <div class="full hint" id="form-air" style="display:none"></div>
           <div class="full sum"><span>Totali i kostove</span><span id="form-total">$0</span></div>
         </div>
         <div class="row-btns">
           <button type="button" class="ghost" id="form-cancel">Anulo</button>
-          <button type="submit" class="primary">Ruaj</button>
+          <button type="submit" class="primary" id="form-save">Ruaj</button>
         </div>
         <button type="button" id="form-delete" class="ghost" style="width:100%;margin-top:10px;color:var(--red);display:none">Fshije këtë ngarkesë</button>
       </form>
     </div>
+  </section>
+
+  <!-- ============ KONTEJNERËT ============ -->
+  <section class="view" id="v-cont">
+    <div id="cont-list"></div>
+    <div id="cont-detail"></div>
   </section>
 
   <!-- ============ TELEFONATA ============ -->
@@ -198,7 +235,7 @@
   <section class="view" id="v-more">
     <div class="card">
       <h2>Excel</h2>
-      <p class="hint">Shkarko të gjitha ngarkesat si skedar që hapet në Excel, ose sill tabelën ekzistuese: në Excel <b>File → Save As → CSV</b>, pastaj zgjidhe këtu. Kolonat lexohen sipas emrave: Klienti, Malli, Pesha, Transport Brendshem, Transport Detar, Kosto Lokale, Furnitori, Pershkrimi.</p>
+      <p class="hint">Shkarko të gjitha ngarkesat si skedar që hapet në Excel, ose sill tabelën ekzistuese: në Excel <b>File → Save As → CSV</b>, pastaj zgjidhe këtu. Kolonat lexohen sipas emrave: Klienti, Malli, Pesha, Transport Brendshem, Transport Detar, Kosto Lokale, Furnitori, Pershkrimi, Transporti (detar / ajror / tren), Kontejneri.</p>
       <div class="row-btns">
         <button type="button" class="primary" id="export">⬇ Shkarko për Excel</button>
         <button type="button" class="ghost" id="import-btn">⬆ Sill nga Excel (CSV)</button>
@@ -224,6 +261,7 @@
 <nav class="tabs">
   <button class="active" data-view="v-list"><span class="ic">📦</span>Ngarkesat</button>
   <button data-new><span class="ic">➕</span>E re</button>
+  <button data-view="v-cont"><span class="ic">🚢</span>Kontejnerët</button>
   <button data-view="v-call"><span class="ic">📞</span>Telefonata</button>
   <button data-view="v-more"><span class="ic">⋯</span>Excel</button>
 </nav>
@@ -232,7 +270,12 @@
 <script>
 (() => {
   const KEY = 'erso-ngarkesat-v1';
-  const STATUS = {kine:'Në Kinë', det:'Në det', mberritur:'Mbërritur', dorezuar:'Dorëzuar'};
+  const CKEY = 'erso-kontejneret-v1';
+  const STATUS = {kine:'Në Kinë', det:'Në rrugë', mberritur:'Mbërritur', dorezuar:'Dorëzuar'};
+  const MODES = {detar: {ic: '🚢', l: 'Detar', td: 'Transport detar'}, ajror: {ic: '✈️', l: 'Ajror', td: 'Transport ajror'}, tren: {ic: '🚆', l: 'Me tren', td: 'Transport me tren'}};
+  // Kapaciteti i zakonshëm i ngarkimit (CBM). "Ajror" nuk ka kufi fiks.
+  const TYPES = {'20': ["20' (rreth 28 CBM)", 28], '40': ["40' (rreth 58 CBM)", 58], '40HQ': ["40' HQ (rreth 68 CBM)", 68], 'ajror': ['Ngarkesë ajrore', 0], 'tjeter': ['Tjetër', 0]};
+  const CST = {hapur: 'Hapur', mbyllur: 'Mbyllur', mberritur: 'Mbërritur'};
   const $ = s => document.querySelector(s);
   const num = v => {
     let t = String(v ?? '').replace(/[^\d.,\-]/g, '');
@@ -246,10 +289,17 @@
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const costOf = s => num(s.tb) + num(s.td) + num(s.kl);
+  const modeOf = s => MODES[s.menyra] ? s.menyra : 'detar';
+  // Ajrore: paguhet më e madhja mes peshës reale dhe peshës vëllimore (1 CBM = 167 kg)
+  const chargeable = s => Math.max(num(s.kg), num(s.cbm) * 167);
 
   let items = [];
   try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch { items = []; }
-  const save = () => localStorage.setItem(KEY, JSON.stringify(items));
+  let conts = [];
+  try { conts = JSON.parse(localStorage.getItem(CKEY)) || []; } catch { conts = []; }
+  const save = () => { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CKEY, JSON.stringify(conts)); };
+  const contOf = s => s && s.kontejner ? conts.find(c => c.id === s.kontejner) : null;
+  const isLocked = s => { const c = contOf(s); return !!c && c.status !== 'hapur'; };
 
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
 
@@ -267,10 +317,11 @@
   // ---------- Lista ----------
   function render() {
     const q = $('#q').value.trim().toLowerCase();
-    const st = $('#f-status').value;
+    const st = $('#f-status').value, md = $('#f-mode').value;
     const shown = items
       .filter(s => !st || s.status === st)
-      .filter(s => !q || [s.klienti, s.furnitori, s.pershkrimi, s.shenime].join(' ').toLowerCase().includes(q))
+      .filter(s => !md || modeOf(s) === md)
+      .filter(s => !q || [s.klienti, s.furnitori, s.pershkrimi, s.shenime, (contOf(s) || {}).emri].join(' ').toLowerCase().includes(q))
       .sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.created - a.created);
 
     $('#t-cbm').textContent = fmt(shown.reduce((a, s) => a + num(s.cbm), 0));
@@ -284,7 +335,9 @@
     $('#list').innerHTML = shown.map(s => {
       const c = phoneLink(s.klienti), f = phoneLink(s.furnitori);
       const debt = num(s.paguar) ? costOf(s) - num(s.paguar) : null;
+      const m = MODES[modeOf(s)], k = contOf(s);
       return `<div class="card">
+        <div class="mode">${m.ic} ${m.l}${k ? ` · <a href="#" data-cont="${esc(k.id)}">📦 ${esc(k.emri)}${k.status !== 'hapur' ? ' 🔒' : ''}</a>` : ''}</div>
         <div class="ship-head">
           <div><div class="desc">${esc(s.pershkrimi) || '<span style="color:var(--muted)">Pa përshkrim</span>'}</div>
           <div class="client">Klienti: ${esc(s.klienti) || '—'}${s.data ? ' · ' + esc(s.data) : ''}</div></div>
@@ -293,11 +346,12 @@
         <div class="facts">
           <div><span>Malli</span> <b>${s.cbm ? fmt(num(s.cbm)) + ' CBM' : '—'}</b></div>
           <div><span>Pesha</span> <b>${s.kg ? fmt(num(s.kg)) + ' kg' : '—'}</b></div>
+          ${modeOf(s) === 'ajror' && (s.kg || s.cbm) ? `<div><span>Peshë e tarifueshme</span> <b>${fmt(chargeable(s))} kg</b></div>` : ''}
           ${s.furnitori ? `<div><span>Furnitori</span> <b>${esc(s.furnitori)}</b></div>` : ''}
         </div>
         <div class="costs">
           <div><span>Tr. brendshëm</span>${usd(num(s.tb))}</div>
-          <div><span>Tr. detar</span>${usd(num(s.td))}</div>
+          <div><span>Tr. ${m.td.split(' ').pop()}</span>${usd(num(s.td))}</div>
           <div><span>Lokale</span>${usd(num(s.kl))}</div>
           <div class="tot"><span>Totali</span>${usd(costOf(s))}</div>
         </div>
@@ -314,7 +368,8 @@
   }
 
   $('#list').addEventListener('click', e => {
-    const ed = e.target.closest('[data-edit]'), nx = e.target.closest('[data-next]');
+    const ed = e.target.closest('[data-edit]'), nx = e.target.closest('[data-next]'), co = e.target.closest('[data-cont]');
+    if (co) { e.preventDefault(); openCont(co.dataset.cont); return; }
     if (ed) openForm(items.find(s => s.id === ed.dataset.edit));
     if (nx) {
       const s = items.find(s => s.id === nx.dataset.next), order = Object.keys(STATUS);
@@ -324,16 +379,18 @@
   });
   $('#q').addEventListener('input', render);
   $('#f-status').addEventListener('change', render);
+  $('#f-mode').addEventListener('change', render);
 
   // ---------- Navigimi ----------
   function show(view) {
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === view));
-    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view || (view === 'v-form' && 'new' in b.dataset)));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view || (view === 'v-form' && !editing && 'new' in b.dataset)));
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
     stopListening();
-    if ('new' in b.dataset) openForm(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); }
+    curCont = null;
+    if ('new' in b.dataset) openForm(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); }
   }));
 
   // ---------- Forma ----------
@@ -342,26 +399,194 @@
   function openForm(s, prefill) {
     editing = s || null;
     form.reset();
-    const data = Object.assign({status: 'kine', data: today()}, s || {}, prefill || {});
-    for (const el of form.elements) if (el.name && data[el.name] != null) el.value = data[el.name];
+    const data = Object.assign({status: 'kine', data: today(), menyra: 'detar', kontejner: ''}, s || {}, prefill || {});
+    form.menyra.value = MODES[data.menyra] ? data.menyra : 'detar';
+    fillContSelect(data.kontejner);
+    for (const el of form.elements) if (el.name && el.name !== 'menyra' && data[el.name] != null) el.value = data[el.name];
     $('#form-title').textContent = s ? 'Ndrysho ngarkesën' : 'Ngarkesë e re';
-    $('#form-delete').style.display = s ? 'block' : 'none';
+    const locked = isLocked(s);
+    for (const el of form.elements) if (el.id !== 'form-cancel') el.disabled = locked;
+    $('#form-mic').style.display = locked ? 'none' : '';
+    $('#form-lock').style.display = locked ? 'block' : 'none';
+    if (locked) $('#lock-name').textContent = contOf(s).emri;
+    $('#form-save').style.display = locked ? 'none' : '';
+    $('#form-delete').style.display = s && !locked ? 'block' : 'none';
     updateTotal(); show('v-form');
   }
-  function updateTotal() { $('#form-total').textContent = usd(num(form.tb.value) + num(form.td.value) + num(form.kl.value)); }
+  // Kontejnerët e hapur të së njëjtës mënyrë transporti (+ ai aktual, edhe nëse është i mbyllur)
+  function fillContSelect(selected) {
+    const md = form.menyra.value;
+    const opts = conts.filter(c => c.id === selected || (c.status === 'hapur' && c.menyra === md));
+    form.kontejner.innerHTML = '<option value="">— Pa kontejner —</option>' + opts.map(c => `<option value="${esc(c.id)}">${MODES[c.menyra].ic} ${esc(c.emri)}${c.status !== 'hapur' ? ' 🔒' : ''}</option>`).join('');
+    form.kontejner.value = opts.some(c => c.id === selected) ? selected : '';
+  }
+  function updateTotal() {
+    $('#form-total').textContent = usd(num(form.tb.value) + num(form.td.value) + num(form.kl.value));
+    const md = form.menyra.value;
+    $('#td-label').textContent = MODES[md].td + ' ($)';
+    const air = md === 'ajror' && (form.kg.value || form.cbm.value);
+    $('#form-air').style.display = air ? '' : 'none';
+    if (air) $('#form-air').textContent = `✈️ Peshë e tarifueshme: ${fmt(chargeable({kg: form.kg.value, cbm: form.cbm.value}))} kg (më e madhja mes peshës reale dhe CBM × 167)`;
+  }
   form.addEventListener('input', updateTotal);
+  form.menyra.addEventListener('change', () => { fillContSelect(form.kontejner.value); updateTotal(); });
+  $('#lock-open').addEventListener('click', () => openCont(editing.kontejner));
   form.addEventListener('submit', e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(form));
-    if (!Object.entries(d).some(([k, v]) => !['status', 'data'].includes(k) && String(v).trim())) return toast('Plotëso të paktën një fushë');
+    if (isLocked(editing)) return;
+    if (!Object.entries(d).some(([k, v]) => !['status', 'data', 'menyra', 'kontejner'].includes(k) && String(v).trim())) return toast('Plotëso të paktën një fushë');
     if (editing) Object.assign(editing, d);
     else items.push(Object.assign({id: uid(), created: Date.now()}, d));
-    save(); render(); show('v-list'); toast('U ruajt ✓');
+    save(); toast('U ruajt ✓');
+    if (curCont && d.kontejner === curCont) openCont(curCont); else { curCont = null; render(); show('v-list'); }
   });
-  $('#form-cancel').addEventListener('click', () => { stopListening(); show('v-list'); });
+  $('#form-cancel').addEventListener('click', () => { stopListening(); if (curCont) openCont(curCont); else { render(); show('v-list'); } });
   $('#form-delete').addEventListener('click', () => {
-    if (!editing || !confirm('Ta fshij këtë ngarkesë?')) return;
+    if (!editing || isLocked(editing) || !confirm('Ta fshij këtë ngarkesë?')) return;
     items = items.filter(s => s !== editing); save(); render(); show('v-list'); toast('U fshi');
+  });
+
+  // ---------- Kontejnerët ----------
+  let curCont = null;
+  const shipsIn = c => items.filter(s => s.kontejner === c.id);
+  function load(c) {
+    const ss = shipsIn(c);
+    const cbm = ss.reduce((a, s) => a + num(s.cbm), 0), kg = ss.reduce((a, s) => a + num(s.kg), 0);
+    const ch = ss.reduce((a, s) => a + chargeable(s), 0), cap = num(c.kapaciteti);
+    const pct = cap ? cbm / cap * 100 : 0;
+    return {ss, cbm, kg, ch, cap, pct, clients: new Set(ss.map(s => s.klienti || s.id)).size};
+  }
+  const bar = L => L.cap ? `<div class="bar ${L.pct > 100 ? 'over' : L.pct >= 90 ? 'full' : ''}"><i style="width:${Math.min(L.pct, 100)}%"></i></div>` : '';
+  const capText = (c, L) => L.cap ? `<b>${fmt(L.cbm)} / ${fmt(L.cap)} CBM</b> · ${Math.round(L.pct)}%${L.pct > 100 ? ' <b style="color:var(--red)">· mbi kapacitet!</b>' : ` · mbeten ${fmt(Math.max(L.cap - L.cbm, 0))} CBM`}` : `<b>${fmt(L.cbm)} CBM</b>`;
+
+  function renderConts() {
+    $('#cont-detail').innerHTML = ''; $('#cont-list').style.display = '';
+    const order = {hapur: 0, mbyllur: 1, mberritur: 2};
+    const list = conts.slice().sort((a, b) => order[a.status] - order[b.status] || b.created - a.created);
+    $('#cont-list').innerHTML = `<button class="primary" data-act="new" style="width:100%;margin-bottom:12px">➕ Kontejner i ri</button>` +
+      (list.length ? '<div class="list">' + list.map(c => {
+        const L = load(c), m = MODES[c.menyra];
+        return `<div class="card">
+          <div class="ship-head"><div><div class="desc">${m.ic} ${esc(c.emri)}</div>
+            <div class="client">${esc(TYPES[c.lloji] ? TYPES[c.lloji][0] : '')}${c.eta ? ' · arrin ' + esc(c.eta) : ''}</div></div>
+            <span class="badge b-${esc(c.status)}">${c.status === 'hapur' ? '🔓' : '🔒'} ${CST[c.status]}</span></div>
+          ${bar(L)}
+          <div class="facts"><div>${capText(c, L)}</div><div><span>Pesha</span> <b>${fmt(L.kg)} kg</b></div><div><span>Klientë</span> <b>${L.clients}</b></div></div>
+          <div class="actions"><button data-act="open" data-id="${esc(c.id)}">Hape →</button></div>
+        </div>`;
+      }).join('') + '</div>' : '<div class="empty">Ende pa kontejnerë.<br><br>Krijo një dhe shto ngarkesat e disa klientëve brenda tij.</div>');
+  }
+
+  function openCont(id) {
+    const c = conts.find(c => c.id === id); if (!c) return renderConts();
+    curCont = id; show('v-cont'); $('#cont-list').style.display = 'none';
+    const L = load(c), m = MODES[c.menyra], locked = c.status !== 'hapur', dis = locked ? 'disabled' : '';
+    const free = items.filter(s => !s.kontejner && modeOf(s) === c.menyra);
+    const base = c.menyra === 'ajror' ? 'peshës së tarifueshme' : 'CBM';
+    $('#cont-detail').innerHTML = `
+      <button class="ghost" data-act="back" style="margin-bottom:10px">← Të gjithë kontejnerët</button>
+      <div class="card">
+        <div class="ship-head"><div class="desc">${m.ic} ${esc(c.emri)}</div><span class="badge b-${esc(c.status)}">${locked ? '🔒' : '🔓'} ${CST[c.status]}</span></div>
+        ${bar(L)}
+        <div class="facts"><div>${capText(c, L)}</div><div><span>Pesha</span> <b>${fmt(L.kg)} kg</b></div>
+          ${c.menyra === 'ajror' ? `<div><span>E tarifueshme</span> <b>${fmt(L.ch)} kg</b></div>` : ''}
+          <div><span>Klientë</span> <b>${L.clients}</b></div><div><span>Ngarkesa</span> <b>${L.ss.length}</b></div></div>
+        ${locked ? `<div class="lock" style="margin:10px 0 0">🔒 Kontejneri është i mbyllur: ngarkesat nuk ndryshohen. Rihape nëse duhet të rregullosh diçka.</div>` : ''}
+        <div class="actions">
+          ${c.status === 'hapur' ? `<button data-act="close" style="background:var(--ink);color:#fff">🔒 Mbyll kontejnerin</button>` : ''}
+          ${c.status === 'mbyllur' ? `<button data-act="arrive">✓ Mbërriti</button>` : ''}
+          ${locked ? `<button data-act="reopen">🔓 Rihape</button>` : ''}
+        </div>
+      </div>
+      <div class="card">
+        <h2>Të dhënat</h2>
+        <form class="grid" id="cont-form" onsubmit="return false">
+          <label class="full">Emri / numri i kontejnerit<input name="emri" value="${esc(c.emri)}" ${dis}></label>
+          <label>Transporti<select name="menyra" ${dis || (L.ss.length ? 'disabled' : '')}>${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${k === c.menyra ? 'selected' : ''}>${v.ic} ${v.l}</option>`).join('')}</select></label>
+          <label>Lloji<select name="lloji" ${dis}>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === c.lloji ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label>
+          <label>Kapaciteti (CBM)<input name="kapaciteti" inputmode="decimal" value="${esc(c.kapaciteti)}" ${dis}></label>
+          <label>Kosto e kontejnerit ($)<input name="kosto" inputmode="decimal" value="${esc(c.kosto)}" placeholder="p.sh. 3500" ${dis}></label>
+          <label>Nisja<input name="nisja" type="date" value="${esc(c.nisja)}" ${dis}></label>
+          <label>Arrin (ETA)<input name="eta" type="date" value="${esc(c.eta)}" ${dis}></label>
+          <label class="full">Shënime<textarea name="shenime" ${dis}>${esc(c.shenime)}</textarea></label>
+        </form>
+        ${!locked && num(c.kosto) && L.ss.length ? `<button class="ghost" data-act="split" style="width:100%;margin-top:10px">➗ Ndaje koston ${usd(num(c.kosto))} sipas ${base}</button>` : ''}
+      </div>
+      <div class="card">
+        <h2>Ngarkesat brenda (${L.ss.length})</h2>
+        ${L.ss.length ? L.ss.map(s => `<div class="row"><div><b>${esc(s.pershkrimi) || 'Pa përshkrim'}</b>
+            <small>${esc(s.klienti) || '—'} · ${fmt(num(s.cbm))} CBM · ${fmt(num(s.kg))} kg · ${MODES[c.menyra].td.split(' ').pop()} ${usd(num(s.td))}</small></div>
+            <div style="display:flex;gap:6px"><button data-act="edit" data-id="${esc(s.id)}">${locked ? 'Shiko' : '✏️'}</button>${locked ? '' : `<button data-act="remove" data-id="${esc(s.id)}">Hiqe</button>`}</div></div>`).join('')
+          : '<p class="hint">Bosh. Shto ngarkesat më poshtë.</p>'}
+      </div>
+      ${locked ? '' : `<div class="card">
+        <h2>Shto ngarkesa ${m.ic}</h2>
+        ${free.length ? free.map(s => `<label class="pick"><input type="checkbox" value="${esc(s.id)}"><span><b>${esc(s.pershkrimi) || 'Pa përshkrim'}</b><br><small class="hint">${esc(s.klienti) || '—'} · ${fmt(num(s.cbm))} CBM · ${fmt(num(s.kg))} kg</small></span></label>`).join('') +
+          `<button class="primary" data-act="add" style="width:100%;margin-top:10px">Shto të zgjedhurat</button>`
+          : `<p class="hint">Nuk ka ngarkesa ${m.l.toLowerCase()} pa kontejner. Ngarkesat e reja i lidh me kontejnerin te forma.</p>`}
+      </div>
+      <button class="ghost" data-act="delete" style="width:100%;color:var(--red)">Fshije kontejnerin (ngarkesat mbeten)</button>`}`;
+    window.scrollTo(0, 0);
+  }
+
+  $('#v-cont').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const c = conts.find(c => c.id === curCont);
+    switch (b.dataset.act) {
+      case 'new': {
+        const id = uid(), n = conts.length + 1;
+        conts.push({id, created: Date.now(), emri: 'Kontejneri ' + n, menyra: 'detar', lloji: '40HQ', kapaciteti: '68', kosto: '', nisja: '', eta: '', shenime: '', status: 'hapur'});
+        save(); openCont(id); break;
+      }
+      case 'open': openCont(b.dataset.id); break;
+      case 'back': curCont = null; renderConts(); break;
+      case 'edit': openForm(items.find(s => s.id === b.dataset.id)); break;
+      case 'remove': { const s = items.find(s => s.id === b.dataset.id); s.kontejner = ''; save(); openCont(c.id); toast('U hoq nga kontejneri'); break; }
+      case 'add': {
+        const ids = [...document.querySelectorAll('#cont-detail .pick input:checked')].map(i => i.value);
+        if (!ids.length) return toast('Zgjidh të paktën një ngarkesë');
+        items.forEach(s => { if (ids.includes(s.id)) s.kontejner = c.id; });
+        save(); openCont(c.id);
+        const L = load(c); toast(L.cap && L.pct > 100 ? '⚠️ Kontejneri kaloi kapacitetin!' : `U shtuan ${ids.length} ✓`); break;
+      }
+      case 'split': {
+        const L = load(c), air = c.menyra === 'ajror';
+        const base = s => air ? chargeable(s) : num(s.cbm), tot = L.ss.reduce((a, s) => a + base(s), 0);
+        if (!tot) return toast(air ? 'Shëno peshën ose CBM te ngarkesat' : 'Shëno CBM te ngarkesat');
+        if (!confirm(`Kostoja ${usd(num(c.kosto))} ndahet sipas ${air ? 'peshës së tarifueshme' : 'CBM'} dhe zëvendëson "${MODES[c.menyra].td}" te ${L.ss.length} ngarkesat. Vazhdo?`)) return;
+        L.ss.forEach(s => s.td = String(Math.round(num(c.kosto) * base(s) / tot * 100) / 100));
+        save(); openCont(c.id); toast('Kostoja u nda ✓'); break;
+      }
+      case 'close': {
+        const L = load(c);
+        if (!L.ss.length) return toast('Kontejneri është bosh');
+        if (!confirm(`Ta mbyll "${c.emri}"? ${L.ss.length} ngarkesat kalojnë "Në rrugë" dhe nuk ndryshohen deri sa ta rihapësh.`)) return;
+        c.status = 'mbyllur'; c.nisja = c.nisja || today();
+        L.ss.forEach(s => { if (s.status === 'kine') s.status = 'det'; });
+        save(); openCont(c.id); toast('🔒 Kontejneri u mbyll'); break;
+      }
+      case 'arrive':
+        c.status = 'mberritur';
+        shipsIn(c).forEach(s => { if (s.status === 'kine' || s.status === 'det') s.status = 'mberritur'; });
+        save(); openCont(c.id); toast('✓ Mbërriti'); break;
+      case 'reopen':
+        if (!confirm(`Ta rihap "${c.emri}" për ta ndryshuar?`)) return;
+        c.status = 'hapur'; save(); openCont(c.id); toast('🔓 Kontejneri u rihap'); break;
+      case 'delete':
+        if (!confirm(`Ta fshij "${c.emri}"? Ngarkesat nuk fshihen, mbeten pa kontejner.`)) return;
+        items.forEach(s => { if (s.kontejner === c.id) s.kontejner = ''; });
+        conts = conts.filter(x => x !== c); curCont = null; save(); renderConts(); toast('Kontejneri u fshi'); break;
+    }
+  });
+  $('#v-cont').addEventListener('change', e => {
+    const f = e.target.closest('#cont-form'); if (!f) return;
+    const c = conts.find(c => c.id === curCont); if (!c || c.status !== 'hapur') return;
+    const el = e.target;
+    c[el.name] = el.value;
+    if (el.name === 'lloji' && TYPES[el.value][1]) c.kapaciteti = String(TYPES[el.value][1]);
+    if (el.name === 'menyra' && el.value === 'ajror') { c.lloji = 'ajror'; c.kapaciteti = ''; }
+    save(); openCont(c.id);
   });
 
   // ---------- Leximi i tekstit (zë ose i ngjitur) ----------
@@ -382,7 +607,7 @@
     });
     for (const {v, ctx} of money) {
       const k = /brendsh|kin[aë]|kamion|deri n[eë] port/.test(ctx) ? 'tb'
-              : /detar|deti|anije|kontejner|nga deti/.test(ctx) ? 'td'
+              : /detar|deti|anije|kontejner|nga deti|ajror|avion|tren/.test(ctx) ? 'td'
               : /lokal|dogan|durr[eë]s|shqip/.test(ctx) ? 'kl' : null;
       const slot = k && !out[k] ? k : ['td', 'kl', 'tb'].find(x => !out[x]);
       if (slot) out[slot] = v;
@@ -400,11 +625,13 @@
       else if (!out.klienti) out.klienti = p.local;
       else if (!out.furnitori) out.furnitori = p.local;
     }
+    if (/ajror|avion|aeroplan|me ajër|cargo ajrore/.test(t)) out.menyra = 'ajror';
+    else if (/\btren|hekurudh/.test(t)) out.menyra = 'tren';
     const pm = text.match(/(?:malli|produkti|mall|p[eë]rshkrimi)\s+(?:[eë]sht[eë]\s+)?([^\d,.;]{3,40})/i);
     if (pm) out.pershkrimi = pm[1].trim().replace(/\s+(dhe|me|është|eshte)$/i, '');
     return out;
   }
-  const LABELS = {klienti:'Klienti', furnitori:'Furnitori', cbm:'CBM', kg:'kg', tb:'Tr. brendshëm $', td:'Tr. detar $', kl:'Kosto lokale $', pershkrimi:'Malli'};
+  const LABELS = {menyra:'Transporti', klienti:'Klienti', furnitori:'Furnitori', cbm:'CBM', kg:'kg', tb:'Tr. brendshëm $', td:'Tr. detar $', kl:'Kosto lokale $', pershkrimi:'Malli'};
 
   // ---------- Dëgjimi ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -452,7 +679,8 @@
   }
   function applyToForm(text) {
     const p = parseText(text);
-    for (const [k, v] of Object.entries(p)) if (form[k] && !form[k].value) form[k].value = v;
+    if (p.menyra && !form.menyra.disabled) { form.menyra.value = p.menyra; fillContSelect(form.kontejner.value); }
+    for (const [k, v] of Object.entries(p)) if (k !== 'menyra' && form[k] && !form[k].value) form[k].value = v;
     form.shenime.value = (form.shenime.value ? form.shenime.value + '\n' : '') + text.trim();
     updateTotal(); finalText = '';
     toast(Object.keys(p).length ? 'U plotësuan: ' + Object.keys(p).map(k => LABELS[k]).join(', ') : 'U shtua te shënimet');
@@ -481,7 +709,7 @@
   });
 
   // ---------- Excel ----------
-  const COLS = [['klienti','Klienti'],['cbm','Malli (CBM)'],['kg','Pesha (kg)'],['tb','Transport Brendshem ($)'],['td','Transport Detar ($)'],['kl','Kosto Lokale ($)'],['total','Totali ($)'],['paguar','Paguar ($)'],['furnitori','Furnitori'],['pershkrimi','Pershkrimi'],['status','Statusi'],['data','Data'],['shenime','Shenime']];
+  const COLS = [['menyra','Transporti'],['kontejner','Kontejneri'],['klienti','Klienti'],['cbm','Malli (CBM)'],['kg','Pesha (kg)'],['tb','Transport Brendshem ($)'],['td','Transport Detar ($)'],['kl','Kosto Lokale ($)'],['total','Totali ($)'],['paguar','Paguar ($)'],['furnitori','Furnitori'],['pershkrimi','Pershkrimi'],['status','Statusi'],['data','Data'],['shenime','Shenime']];
   const csvCell = v => /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   function download(name, text, type) {
     const a = document.createElement('a');
@@ -491,6 +719,7 @@
   $('#export').addEventListener('click', () => {
     const rows = [COLS.map(c => c[1])].concat(items.map(s => COLS.map(([k]) =>
       k === 'total' ? String(costOf(s)) : k === 'status' ? (STATUS[s.status] || '') :
+      k === 'menyra' ? MODES[modeOf(s)].l : k === 'kontejner' ? ((contOf(s) || {}).emri || '') :
       // numrat e gjatë si tekst, që Excel-i të mos i kthejë në 1.57E+10
       (k === 'klienti' || k === 'furnitori') && s[k] ? '="' + s[k] + '"' : String(s[k] ?? ''))));
     download(`ngarkesat-${today()}.csv`, '﻿sep=,\n' + rows.map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv;charset=utf-8');
@@ -513,7 +742,7 @@
     return rows;
   }
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
-  const HEAD = [[/klient/, 'klienti'], [/malli|cbm|vellim/, 'cbm'], [/pesh|kg/, 'kg'], [/brendsh/, 'tb'], [/detar/, 'td'], [/lokal/, 'kl'], [/paguar/, 'paguar'], [/furnitor/, 'furnitori'], [/pershkrim/, 'pershkrimi'], [/status/, 'status'], [/^data|date/, 'data'], [/shenim/, 'shenime']];
+  const HEAD = [[/^transport$|transporti$|menyra/, 'menyra'], [/kontejner|container/, 'kontejner'], [/klient/, 'klienti'], [/malli|cbm|vellim/, 'cbm'], [/pesh|kg/, 'kg'], [/brendsh/, 'tb'], [/detar/, 'td'], [/lokal/, 'kl'], [/paguar/, 'paguar'], [/furnitor/, 'furnitori'], [/pershkrim/, 'pershkrimi'], [/status/, 'status'], [/^data|date/, 'data'], [/shenim/, 'shenime']];
   $('#import-btn').addEventListener('click', () => $('#import').click());
   $('#import').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -521,7 +750,8 @@
     if (rows.length < 2) return toast('Skedari është bosh');
     const map = rows[0].map(h => (HEAD.find(([re]) => re.test(norm(h))) || [])[1]);
     if (!map.some(Boolean)) return toast('Nuk i njoha kolonat');
-    const revStatus = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [norm(v), k]));
+    const revStatus = Object.assign({nedet: 'det'}, Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [norm(v), k])));
+    const modeFrom = v => /ajr|air|avion/.test(norm(v)) ? 'ajror' : /tren|hekur|rail/.test(norm(v)) ? 'tren' : 'detar';
     let n = 0;
     for (const r of rows.slice(1)) {
       const s = {id: uid(), created: Date.now() + n, status: 'kine', data: today()};
@@ -530,15 +760,22 @@
         let v = (r[i] || '').trim().replace(/^="?|"$/g, '');
         if (['cbm', 'kg', 'tb', 'td', 'kl', 'paguar'].includes(k)) v = v ? String(num(v)) : '';
         if (k === 'status') v = revStatus[norm(v)] || 'kine';
+        if (k === 'menyra') v = modeFrom(v);
         s[k] = v;
       });
+      s.menyra = s.menyra || 'detar';
+      if (s.kontejner) {
+        let c = conts.find(c => norm(c.emri) === norm(s.kontejner));
+        if (!c) { c = {id: uid(), created: Date.now(), emri: s.kontejner, menyra: s.menyra, lloji: s.menyra === 'ajror' ? 'ajror' : '40HQ', kapaciteti: s.menyra === 'ajror' ? '' : '68', kosto: '', nisja: '', eta: '', shenime: '', status: 'hapur'}; conts.push(c); }
+        s.kontejner = c.id;
+      }
       items.push(s); n++;
     }
     save(); render(); show('v-list'); toast(`U sollën ${n} ngarkesa ✓`); e.target.value = '';
   });
 
   // ---------- Kopje rezervë ----------
-  $('#backup').addEventListener('click', () => download(`erso-kopje-${today()}.json`, JSON.stringify({app: 'erso-ngarkesat', v: 1, items}, null, 1), 'application/json'));
+  $('#backup').addEventListener('click', () => download(`erso-kopje-${today()}.json`, JSON.stringify({app: 'erso-ngarkesat', v: 2, items, conts}, null, 1), 'application/json'));
   $('#restore-btn').addEventListener('click', () => $('#restore').click());
   $('#restore').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -546,7 +783,7 @@
       const d = JSON.parse(await file.text());
       if (!Array.isArray(d.items)) throw 0;
       if (!confirm(`Kopja ka ${d.items.length} ngarkesa. Të zëvendësojnë ato që janë tani (${items.length})?`)) return;
-      items = d.items; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
+      items = d.items; conts = Array.isArray(d.conts) ? d.conts : []; save(); render(); show('v-list'); toast('Kopja u rikthye ✓');
     } catch { toast('Skedari nuk është kopje e vlefshme'); }
     e.target.value = '';
   });

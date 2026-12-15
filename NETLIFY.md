@@ -55,4 +55,4 @@ Hyjnë vetëm llogaritë GitHub që kanë të drejtë shkrimi në repo. Për t'i
 
 ## 5. Aplikacioni i ngarkesave (`/ngarkesat/`)
 
-Hapni `https://adresa-juaj/ngarkesat/` në telefon dhe shtoni atë në ekranin bazë. Mban klientin, CBM, peshën, kostot, furnitorin dhe statusin për çdo ngarkesë, dëgjon telefonatat në altoparlant dhe gjen numrat, dhe nxjerr/sjell skedarë Excel (CSV). Të dhënat ruhen vetëm në telefon. Bëni kopje rezervë te skeda **Excel**.
+Hapni `https://adresa-juaj/ngarkesat/` në telefon dhe shtoni atë në ekranin bazë. Mban klientin, CBM, peshën, kostot, furnitorin, transportin (detar, ajror, tren) dhe statusin për çdo ngarkesë, bashkon ngarkesat e disa klientëve në një kontejner që mbyllet dhe rihapet, dëgjon telefonatat në altoparlant dhe gjen numrat, dhe nxjerr/sjell skedarë Excel (CSV). Të dhënat ruhen vetëm në telefon. Bëni kopje rezervë te skeda **Excel**.
