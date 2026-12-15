@@ -96,6 +96,19 @@
   .modal[hidden]{display:none}
   .modal div{background:#fff;border-radius:12px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
   .modal p{line-height:1.45;margin-bottom:14px}
+  .bday{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:radial-gradient(circle at 50% 30%,#d4283a 0%,#8e1220 55%,#3a070d 100%);color:#fff;text-align:center;overflow:hidden}
+  .bday[hidden]{display:none}
+  .bday canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .bday .in{position:relative;max-width:420px;animation:pop .7s cubic-bezier(.2,1.4,.4,1) both}
+  .bday .cake{font-size:72px;line-height:1;margin-bottom:10px}
+  .bday h2{font-size:44px;line-height:1.05;letter-spacing:.5px;margin-bottom:14px;text-shadow:0 4px 18px rgba(0,0,0,.35)}
+  .bday .from{font-size:21px;font-weight:700;margin-bottom:18px;color:#ffe3a3}
+  .bday p{font-size:16px;line-height:1.5;opacity:.92;margin-bottom:26px}
+  .bday button{background:#fff;color:var(--red-dark);font-size:17px;padding:14px 26px;border-radius:30px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  .bday button:focus-visible{outline:3px solid #ffe3a3;outline-offset:3px}
+  @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){.bday .in{animation:none}}
   @media(min-width:760px){.list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.list .card{margin:0}}
 </style>
 </head>
@@ -274,6 +287,16 @@
   <button data-view="v-more"><span class="ic">⋯</span>Excel</button>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="bday" id="bday" hidden role="dialog" aria-modal="true" aria-labelledby="bday-t">
+  <canvas id="confetti"></canvas>
+  <div class="in">
+    <div class="cake">🎂</div>
+    <h2 id="bday-t">Happy Birthday!</h2>
+    <div class="from">from lil bro Docka ❤️</div>
+    <p>Ky aplikacion është dhurata ime për ty.<br>Për çdo kontejner që mbush nga Kina, të dalë puna mbarë! 🚢📦</p>
+    <button type="button" id="bday-go">Faleminderit, hape! 🎉</button>
+  </div>
+</div>
 <div class="modal" id="modal" hidden><div role="dialog" aria-modal="true"><p id="modal-msg"></p><div class="modal-list" id="modal-list"></div><div class="row-btns" style="margin:0;padding:0;box-shadow:none"><button type="button" class="ghost" id="modal-no">Jo</button><button type="button" class="primary" id="modal-yes">Po</button></div></div></div>
 
 <script>
@@ -872,6 +895,40 @@
     const a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) a.blur();
   });
+
+  // ---------- Urimi: del vetëm herën e parë (ose me #urimi për ta parë sërish) ----------
+  const BKEY = 'erso-urimi-v1';
+  function birthday() {
+    const el = $('#bday'); el.hidden = false;
+    try { localStorage.setItem(BKEY, '1'); } catch {}
+    const cv = $('#confetti'), cx = cv.getContext('2d');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cols = ['#ffd166', '#ffffff', '#ff8fa3', '#7bdff2', '#b8f2a0', '#ffb703'];
+    let W, H, run = true;
+    const size = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; };
+    size(); addEventListener('resize', size);
+    const bits = Array.from({length: still ? 0 : 160}, () => ({
+      x: Math.random() * W, y: -Math.random() * H, w: (6 + Math.random() * 6) * devicePixelRatio, h: (10 + Math.random() * 8) * devicePixelRatio,
+      vy: (2 + Math.random() * 3) * devicePixelRatio, vx: (Math.random() - .5) * 2 * devicePixelRatio, r: Math.random() * 6, vr: (Math.random() - .5) * .2, c: cols[Math.random() * cols.length | 0]
+    }));
+    const t0 = performance.now();
+    (function frame(t) {
+      if (!run) return;
+      cx.clearRect(0, 0, W, H);
+      const keep = t - t0 < 6000; // 6 sekonda konfeti, pastaj bien të fundit
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        if (b.y > H && keep) { b.y = -20; b.x = Math.random() * W; }
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      if (keep || bits.some(b => b.y < H)) requestAnimationFrame(frame);
+    })(t0);
+    $('#bday-go').focus();
+    $('#bday-go').onclick = () => { run = false; el.hidden = true; if (location.hash === '#urimi') history.replaceState(null, '', location.pathname); };
+  }
+  let seen = false;
+  try { seen = !!localStorage.getItem(BKEY); } catch {}
+  if (!seen || location.hash === '#urimi') birthday();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   render();
