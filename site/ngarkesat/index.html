@@ -892,10 +892,24 @@
   // ---------- Dëgjimi ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, listening = false, finalText = '', target = null;
+  // Në iPhone, aplikacioni i hapur nga ikona nuk e merr mikrofonin: atëherë përdoret 🎤 e tastierës
+  const KBKEY = 'erso-mic-tastiera';
+  let kbMic = localStorage.getItem(KBKEY) === '1';
+  function keyboardMic(where) {
+    if (where === 'call') {
+      $('#paste').closest('details').open = true;
+      $('#paste').focus();
+      $('#call-state').textContent = 'Shtyp 🎤 te tastiera dhe fol';
+    } else {
+      form.shenime.focus();
+      form.shenime.scrollIntoView({block: 'center'});
+    }
+    toast('Shtyp 🎤 te tastiera (poshtë djathtas) dhe fol');
+  }
 
   function startListening(where) {
     if (inPreview) { ask('Mikrofoni nuk punon brenda aplikacionit Claude. Hape aplikacionin nga faqja jote (në Chrome ose Safari) dhe atje punon.', true); return; }
-    if (!SR) { ask('Ky shfletues nuk e njeh zërin. Hape aplikacionin me Google Chrome (Android) ose Safari (iPhone).', true); return; }
+    if (kbMic || !SR) { keyboardMic(where); return; }
     stopListening();
     target = where; listening = true;
     rec = new SR();
@@ -909,7 +923,11 @@
       onHeard(finalText, interim);
     };
     rec.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { ask('Lejo mikrofonin për këtë faqe te cilësimet e shfletuesit.', true); stopListening(); }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        stopListening();
+        kbMic = true; localStorage.setItem(KBKEY, '1');
+        ask('Ky telefon nuk e lejon mikrofonin brenda aplikacionit. Përdor 🎤 e tastierës: shtyp përsëri butonin e mikrofonit, hapet tastiera, pastaj shtyp 🎤 poshtë djathtas te tastiera dhe fol. Numrat, CBM, kg dhe $ gjenden vetë.', true);
+      }
     };
     // Chrome e ndal vetë pas heshtjes: rinise derisa përdoruesi ta ndalë
     rec.onend = () => { if (listening) { try { rec.start(); } catch {} } else setMicUI(false); };
@@ -952,15 +970,29 @@
 
   $('#call-mic').addEventListener('click', () => listening && target === 'call' ? stopListening() : (finalText = finalText || '', startListening('call')));
   $('#form-mic').addEventListener('click', () => listening && target === 'form' ? stopListening() : (finalText = '', startListening('form')));
+  const allText = () => [finalText.trim(), $('#paste').value.trim()].filter(Boolean).join('\n');
   $('#paste-go').addEventListener('click', () => {
     const v = $('#paste').value.trim(); if (!v) return;
-    finalText = (finalText ? finalText + '\n' : '') + v;
+    finalText = (finalText ? finalText + '\n' : '') + v; $('#paste').value = '';
     $('#transcript').textContent = finalText; showFound(parseText(finalText));
+  });
+  // Ndërsa flet me tastierën, numrat dalin menjëherë
+  $('#paste').addEventListener('input', () => { const t = allText(); $('#transcript').textContent = t || '…'; showFound(parseText(t)); });
+  // Te formulari: çfarë thua te Shënime me 🎤 e tastierës plotëson fushat bosh
+  let notesBefore = '';
+  form.shenime.addEventListener('focus', () => { notesBefore = form.shenime.value; });
+  form.shenime.addEventListener('blur', () => {
+    const now = form.shenime.value; if (now === notesBefore) return;
+    const added = now.startsWith(notesBefore) ? now.slice(notesBefore.length) : now;
+    const p = parseText(added), ks = [];
+    for (const [k, v] of Object.entries(p)) if (k !== 'menyra' && form[k] && !form[k].value) { form[k].value = v; ks.push(LABELS[k]); }
+    if (ks.length) { ensureCode(); updateTotal(); saveDraft(); toast('U plotësuan: ' + ks.join(', ')); }
   });
   $('#call-clear').addEventListener('click', () => { stopListening(); finalText = ''; $('#paste').value = ''; $('#transcript').innerHTML = '<i>Asgjë ende.</i>'; showFound({}); });
   $('#call-create').addEventListener('click', () => {
     stopListening();
-    const text = finalText.trim();
+    const text = allText();
+    $('#paste').value = '';
     openForm(null, Object.assign({}, parseText(text), {shenime: text}));
     finalText = ''; $('#transcript').innerHTML = '<i>Asgjë ende.</i>'; showFound({});
   });
