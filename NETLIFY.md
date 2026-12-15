@@ -52,3 +52,11 @@ Hyjnë vetëm llogaritë GitHub që kanë të drejtë shkrimi në repo. Për t'i
 - **Foto pas dorëzimit në Shqipëri** (me lejen e klientit) janë dëshmia më e fortë.
 - **Shkruani të dhëna konkrete:** modelin, fuqinë, përmasat, garancinë dhe afatin e dorëzimit.
 - Fotot mund t'i ngarkoni direkt nga telefoni. Netlify i zvogëlon automatikisht që faqja të hapet shpejt.
+
+## 5. Aplikacioni i ngarkesave (`/ngarkesat/`)
+
+Hapni `https://adresa-juaj/ngarkesat/` në telefon dhe shtoni atë në ekranin bazë. Mban klientin, CBM, peshën, kostot, furnitorin, transportin (detar, ajror, tren) dhe statusin për çdo ngarkesë, bashkon ngarkesat e disa klientëve në një kontejner që mbyllet dhe rihapet, dëgjon telefonatat në altoparlant dhe gjen numrat, dhe nxjerr/sjell skedarë Excel (CSV). Të dhënat ruhen vetëm në telefon. Bëni kopje rezervë te skeda **Excel**.
+
+### Lidhja me Google Sheet (ju dhe vëllai shihni të njëjtat ngarkesa)
+
+Bëhet një herë, nga kompjuteri: hapni aplikacionin → skeda **Excel** → **☁️ Lidhu me vëllain** dhe ndiqni 4 hapat (Google Sheet i ri → Apps Script → ngjit kodin → Deploy si Web app me "Anyone" → ngjit linkun). Pastaj skanoni kodin QR me çdo telefon, hapeni me Safari/Chrome dhe shtypni **Shto në ekranin bazë** nga po ajo faqe. Kodi i Apps Script është te `site/ngarkesat/lidhja.gs`; fjalëkalimi vendoset vetë kur shtypni "Kopjo kodin".
