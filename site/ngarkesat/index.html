@@ -18,7 +18,16 @@
   html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   header{background:var(--ink);color:#fff;padding:14px 16px calc(12px) ;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
-  header h1{font-size:18px;letter-spacing:.5px}
+  header h1{font-size:18px;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  header h1 .sub{color:#fff}
+  @media(max-width:420px){header h1 .sub{display:none}}
+  #sync{font-size:12px;font-weight:600;color:#a9adb6;background:#262931;border-radius:20px;padding:4px 9px;white-space:nowrap;cursor:pointer}
+  #sync.err{color:#ffb4b4}
+  .steps{padding-left:20px;line-height:1.55;font-size:15px}
+  .steps li{margin-bottom:10px}
+  .code{width:100%;min-height:110px;font:12px/1.4 ui-monospace,Menlo,monospace;margin-top:8px}
+  #qr{display:flex;justify-content:center;margin:12px 0}
+  #qr img,#qr canvas{border:8px solid #fff;border-radius:6px}
   header h1 span{color:var(--red)}
   .totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
   .totals div{background:#262931;border-radius:8px;padding:8px}
@@ -117,7 +126,7 @@
 <body>
 
 <header>
-  <h1>ERSO <span>NGARKESAT</span> · Kinë → Shqipëri</h1>
+  <h1><span style="color:inherit">ERSO <span>NGARKESAT</span><span class="sub"> · Kinë → Shqipëri</span></span><span id="sync" hidden></span></h1>
   <div class="totals">
     <div><b id="t-cbm">0</b><small>CBM gjithsej</small></div>
     <div><b id="t-kg">0</b><small>kg gjithsej</small></div>
@@ -256,6 +265,7 @@
 
   <!-- ============ MË SHUMË ============ -->
   <section class="view" id="v-more">
+    <div class="card" id="link-card"></div>
     <div class="card">
       <h2>Excel</h2>
       <p class="hint">Shkarko të gjitha ngarkesat si skedar që hapet në Excel, ose sill tabelën ekzistuese: në Excel <b>File → Save As → CSV</b>, pastaj zgjidhe këtu. Kolonat lexohen sipas emrave: Klienti, Malli, Pesha, Transport Brendshem, Transport Detar, Kosto Lokale, Furnitori, Pershkrimi, Transporti (detar / ajror / tren), Kontejneri.</p>
@@ -267,7 +277,7 @@
     </div>
     <div class="card">
       <h2>Kopje rezervë</h2>
-      <p class="hint">Të dhënat ruhen vetëm në këtë telefon, jo në internet. Bëj kopje rezervë një herë në javë dhe ruaje në Drive ose dërgoja vetes në WhatsApp. Me të njëjtin skedar i hap edhe në kompjuter.</p>
+      <p class="hint">Pa lidhjen me Google Sheet, të dhënat ruhen vetëm në këtë telefon. Bëj kopje rezervë një herë në javë dhe ruaje në Drive ose dërgoja vetes në WhatsApp. Me të njëjtin skedar i hap edhe në kompjuter.</p>
       <div class="row-btns">
         <button type="button" class="ghost" id="backup">💾 Ruaj kopjen</button>
         <button type="button" class="ghost" id="restore-btn">♻ Rikthe kopjen</button>
@@ -337,7 +347,8 @@
   items.forEach(fixStatus);
   let conts = [];
   try { conts = JSON.parse(localStorage.getItem(CKEY)) || []; } catch { conts = []; }
-  const save = () => { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CKEY, JSON.stringify(conts)); };
+  const saveLocal = () => { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CKEY, JSON.stringify(conts)); };
+  const save = () => { saveLocal(); syncSoon(); };
   const contOf = s => s && s.kontejner ? conts.find(c => c.id === s.kontejner) : null;
   const isLocked = s => { const c = contOf(s); return !!c && c.status !== 'hapur'; };
 
@@ -488,7 +499,7 @@
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
     stopListening();
     curCont = null;
-    if ('new' in b.dataset) openDraftOrNew(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); }
+    if ('new' in b.dataset) openDraftOrNew(); else { show(b.dataset.view); if (b.dataset.view === 'v-list') render(); if (b.dataset.view === 'v-cont') renderConts(); if (b.dataset.view === 'v-more') renderLink(); }
   }));
 
   // ---------- Forma ----------
@@ -945,6 +956,152 @@
     ask(`WhatsApp nuk hapet brenda aplikacionit Claude, te faqja jote hapet direkt.${copied ? ' Mesazhi u kopjua, mund ta ngjitësh vetë:' : ''}\n\n${text}`, true);
   }, true);
 
+  // ---------- Lidhja me Google Sheet: të dhënat e përbashkëta për të dy telefonat ----------
+  const LKEY = 'erso-lidhja-v1', PKEY = 'erso-lidhja-fjalekalimi';
+  let cfg = null;
+  try { cfg = JSON.parse(localStorage.getItem(LKEY)); } catch {}
+  const saveCfg = () => { if (cfg) localStorage.setItem(LKEY, JSON.stringify(cfg)); else localStorage.removeItem(LKEY); };
+  const params = new URLSearchParams(location.search);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // Linku i lidhjes: ?lidhja=... (mbetet në adresë, që "Shto në ekranin bazë" ta ruajë)
+  if (params.get('lidhja')) {
+    try {
+      const o = JSON.parse(decodeURIComponent(escape(atob(params.get('lidhja')))));
+      if (o.u && o.k && (!cfg || cfg.url !== o.u || cfg.key !== o.k)) { cfg = {url: o.u, key: o.k, rev: 0, snap: {}}; saveCfg(); setTimeout(() => toast('☁️ U lidh me Google Sheet'), 400); }
+    } catch {}
+  }
+  const setupLink = () => location.origin + location.pathname + '?lidhja=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({u: cfg.url, k: cfg.key})))));
+
+  const stateMap = () => {
+    const m = {};
+    items.forEach(s => m['item:' + s.id] = JSON.stringify(s));
+    conts.forEach(c => m['cont:' + c.id] = JSON.stringify(c));
+    return m;
+  };
+  let syncing = false, again = false, syncTimer = null, syncState = '';
+  function syncSoon() { if (!cfg) return; clearTimeout(syncTimer); syncTimer = setTimeout(sync, 800); }
+  function setSync(st, err) {
+    syncState = st;
+    const el = $('#sync'); el.hidden = !cfg; if (!cfg) return;
+    el.classList.toggle('err', st === 'err');
+    el.textContent = st === 'busy' ? '☁️ …' : st === 'err' ? '☁️ ⚠️ pa lidhje' : '☁️ ✓';
+    el.title = err || '';
+    if ($('#v-more').classList.contains('active')) renderLink();
+  }
+  async function sync() {
+    if (!cfg || inPreview) return;
+    if (syncing) { again = true; return; }
+    syncing = true; setSync('busy');
+    try {
+      const now = stateMap(), changes = [], sent = {}, u = Date.now();
+      for (const k in now) if (cfg.snap[k] !== now[k]) {
+        const [t, id] = k.split(/:(.*)/s); changes.push({t, id, u, data: JSON.parse(now[k])}); sent[k] = now[k];
+      }
+      for (const k in cfg.snap) if (!(k in now)) { const [t, id] = k.split(/:(.*)/s); changes.push({t, id, u, del: true}); sent[k] = null; }
+      const r = await fetch(cfg.url, {method: 'POST', body: JSON.stringify({key: cfg.key, since: cfg.rev || 0, changes})});
+      const res = await r.json();
+      if (!res.ok) throw new Error(res.error === 'fjalekalimi' ? 'Fjalëkalimi nuk përputhet' : (res.error || 'Gabim'));
+      for (const k in sent) { if (sent[k] === null) delete cfg.snap[k]; else cfg.snap[k] = sent[k]; }
+      const cur = stateMap(); let changed = false;
+      for (const rec of res.records || []) {
+        const k = rec.t + ':' + rec.id, arr = rec.t === 'item' ? items : conts;
+        if ((cur[k] ?? null) !== (cfg.snap[k] ?? null)) continue; // e ndryshove ndërkohë: dërgohet herën tjetër
+        const i = arr.findIndex(x => x.id === rec.id);
+        if (rec.del) { if (i >= 0) { arr.splice(i, 1); changed = true; } delete cfg.snap[k]; continue; }
+        const j = JSON.stringify(rec.data);
+        if (i < 0) { arr.push(rec.data); changed = true; } else if (JSON.stringify(arr[i]) !== j) { arr[i] = rec.data; changed = true; }
+        cfg.snap[k] = j;
+      }
+      cfg.rev = res.rev; cfg.last = Date.now(); saveCfg();
+      if (changed) { items.forEach(fixStatus); saveLocal(); refreshView(); }
+      setSync('ok');
+    } catch (e) {
+      setSync('err', e.message);
+    } finally {
+      syncing = false;
+      if (again) { again = false; sync(); }
+    }
+  }
+  // Rifresko faqen që shihet, por jo kur je duke shkruar diçka
+  function refreshView() {
+    const a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+    if ($('#v-list').classList.contains('active')) render();
+    else if ($('#v-cont').classList.contains('active')) { if (curCont && conts.some(c => c.id === curCont)) openCont(curCont); else { curCont = null; renderConts(); } }
+    else render();
+  }
+
+  function renderLink() {
+    const el = $('#link-card');
+    if (inPreview) { el.innerHTML = '<h2>☁️ Lidhu me vëllain (Google Sheet)</h2><p class="hint">Lidhja bëhet nga faqja jote (në Chrome ose Safari), jo brenda aplikacionit Claude.</p>'; return; }
+    if (cfg) {
+      const t = cfg.last ? new Date(cfg.last).toLocaleTimeString('sq', {hour: '2-digit', minute: '2-digit'}) : '';
+      el.innerHTML = `<h2>☁️ E lidhur me Google Sheet</h2>
+        <p class="hint">${syncState === 'err' ? '<b style="color:var(--red)">⚠️ Nuk u lidh: ' + esc($('#sync').title || 'pa internet') + '.</b> Ndryshimet ruhen në telefon dhe dërgohen kur të kthehet lidhja.' : syncState === 'busy' ? 'Duke sinkronizuar…' : '✓ Gjithçka e njëjtë me telefonin tjetër' + (t ? ' · ' + t : '')}</p>
+        <button class="ghost" id="sync-now" style="width:100%;margin:10px 0">🔄 Sinkronizo tani</button>
+        <h2 style="margin-top:6px">Shto një telefon tjetër</h2>
+        <p class="hint">Skano kodin me kamerën e telefonit, ose dërgoji linkun. Hape me Safari (iPhone) ose Chrome (Android), pastaj <b>Shto në ekranin bazë</b> nga po ajo faqe.</p>
+        <div id="qr"></div>
+        <div class="row-btns" style="margin-top:0">
+          <button class="ghost" id="link-copy">📋 Kopjo linkun</button>
+          <a class="wa-btn" style="flex:1;text-align:center;padding:11px" href="https://wa.me/?text=${encodeURIComponent('ERSO Ngarkesat: ' + setupLink())}" target="_blank" rel="noopener">💬 Dërgo me WhatsApp</a>
+        </div>
+        <p class="hint" style="margin-top:10px">🎁 Kur e lidh telefonin e vëllait me këtë link, urimi nuk të del ty. Atij i del herën e parë që e hap aplikacionin nga ekrani bazë.</p>
+        <button class="ghost" id="link-off" style="width:100%;margin-top:12px;color:var(--red)">Shkëpute këtë telefon</button>`;
+      drawQR(setupLink());
+    } else {
+      el.innerHTML = `<h2>☁️ Lidhu me vëllain (Google Sheet)</h2>
+        <p class="hint" style="margin-bottom:10px">Që ti dhe vëllai të shihni të njëjtat ngarkesa, dhe gjithçka të ruhet edhe në një tabelë Google. Bëhet <b>një herë</b>, nga kompjuteri, rreth 10 minuta.</p>
+        <ol class="steps">
+          <li>Hap <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> (krijon një Google Sheet të ri) dhe vëri emrin <b>ERSO Ngarkesat</b>.</li>
+          <li>Te Sheet-i: <b>Extensions → Apps Script</b>. Fshi gjithçka që ka brenda dhe ngjit kodin:
+            <button class="primary" id="code-copy" style="width:100%;margin-top:8px">📋 Kopjo kodin</button>
+            <textarea class="code" id="code-box" readonly hidden></textarea></li>
+          <li>Shtyp 💾 (Save), pastaj <b>Deploy → New deployment</b> → ⚙️ <b>Web app</b>.<br>Execute as: <b>Me</b> · Who has access: <b>Anyone</b> → <b>Deploy</b>.<br>Google pyet për leje: <b>Authorize access</b> → zgjidh llogarinë → <b>Advanced → Go to … (unsafe) → Allow</b>. (Është kodi yt, është i sigurt.)</li>
+          <li>Kopjo <b>Web app URL</b> dhe ngjite këtu:
+            <input id="link-url" placeholder="https://script.google.com/macros/s/…/exec" style="margin-top:8px">
+            <button class="primary" id="link-go" style="width:100%;margin-top:8px">☁️ Lidhu</button></li>
+        </ol>`;
+    }
+  }
+  function linkKey() {
+    let k = localStorage.getItem(PKEY);
+    if (!k) { const a = new Uint8Array(18); crypto.getRandomValues(a); k = Array.from(a, b => (b % 36).toString(36)).join(''); localStorage.setItem(PKEY, k); }
+    return k;
+  }
+  async function drawQR(text) {
+    const box = $('#qr'); if (!box) return;
+    try {
+      if (!window.QRCode) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      box.innerHTML = ''; new QRCode(box, {text, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M});
+    } catch { box.innerHTML = '<p class="hint">Kodi QR nuk u hap. Përdor linkun më poshtë.</p>'; }
+  }
+  async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
+  $('#link-card').addEventListener('click', async e => {
+    const id = e.target.id;
+    if (id === 'code-copy') {
+      let code;
+      try { code = (await (await fetch('lidhja.gs')).text()).replace('__FJALEKALIMI__', linkKey()); } catch { return toast('Kodi nuk u hap, provo përsëri'); }
+      const box = $('#code-box'); box.value = code; box.hidden = false;
+      if (await copy(code)) toast('📋 Kodi u kopjua'); else { box.focus(); box.select(); toast('Zgjidhe kodin dhe kopjoje'); }
+    }
+    if (id === 'link-go') {
+      const url = $('#link-url').value.trim();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) return toast('Ngjit linkun që mbaron me /exec');
+      cfg = {url, key: linkKey(), rev: 0, snap: {}}; saveCfg(); setSync('busy');
+      await sync();
+      if (syncState === 'ok') toast('☁️ U lidh! Ngarkesat u dërguan te Google Sheet'); else { const msg = $('#sync').title; cfg = null; saveCfg(); setSync(''); ask('Nuk u lidh: ' + (msg || 'kontrollo linkun') + '. Sigurohu që te Deploy zgjodhe "Anyone" dhe që linkun e kopjove të plotë.', true); }
+      renderLink();
+    }
+    if (id === 'sync-now') sync();
+    if (id === 'link-copy') toast(await copy(setupLink()) ? '📋 Linku u kopjua' : setupLink());
+    if (id === 'link-off' && await ask('Ta shkëpus këtë telefon nga Google Sheet? Të dhënat mbeten në telefon dhe në Sheet.')) { cfg = null; saveCfg(); setSync(''); renderLink(); }
+  });
+  $('#sync').addEventListener('click', () => { curCont = null; show('v-more'); renderLink(); });
+  setInterval(() => { if (cfg && document.visibilityState === 'visible' && navigator.onLine) sync(); }, 20000);
+  addEventListener('online', sync);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+
   // ---------- Urimi: del vetëm herën e parë (ose me #urimi për ta parë sërish) ----------
   const BKEY = 'erso-urimi-v1';
   function birthday() {
@@ -977,10 +1134,12 @@
   }
   let seen = false;
   try { seen = !!localStorage.getItem(BKEY); } catch {}
-  if (!seen || location.hash === '#urimi') birthday();
+  const settingUp = params.has('lidhja') && !standalone;
+  if ((!seen && !settingUp) || location.hash === '#urimi') birthday();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   render();
+  setSync(cfg ? 'ok' : ''); sync();
   window.__erso = {parseText}; // për testim
 })();
 </script>
