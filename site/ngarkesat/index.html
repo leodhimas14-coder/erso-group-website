@@ -149,7 +149,7 @@
       <input id="q" type="search" placeholder="Kërko: numër, mall, furnitor…">
       <select id="f-mode">
         <option value="">🚢✈️🚆 Të gjitha</option>
-        <option value="detar">🚢 Detar</option>
+        <option value="detar">🚢 Detar (mallra)</option>
         <option value="ajror">✈️ Ajror</option>
         <option value="tren">🚆 Tren</option>
         <option value="makine">🚗 Makinat</option>
@@ -180,7 +180,7 @@
               <option value="makine">🚗 Makinë</option>
             </select>
           </label>
-          <label>Transporti
+          <label class="goods">Transporti
             <select name="menyra">
               <option value="detar">🚢 Detar</option>
               <option value="ajror">✈️ Ajror</option>
@@ -413,7 +413,8 @@
   const isCar = s => !!s && s.lloji === 'makine';
   // Te makina, çmimi i makinës hyn te totali (klienti e paguan nëpërmjet nesh); te malli çmimi është vetëm për shënim
   const costOf = s => num(s.tb) + num(s.td) + num(s.kl) + num(s.shkarkimi) + (isCar(s) ? num(s.cmimi) : 0);
-  const modeMatch = (s, md) => !md || (md === 'makine' ? isCar(s) : modeOf(s) === md);
+  // Detar / Ajror / Tren tregojnë vetëm mallrat; makinat kanë filtrin e tyre
+  const modeMatch = (s, md) => !md || (md === 'makine' ? isCar(s) : !isCar(s) && modeOf(s) === md);
   const carTitle = s => [s.marka, s.tipi, s.viti].filter(Boolean).join(' · ');
   const modeOf = s => MODES[s.menyra] ? s.menyra : 'detar';
   // Ajrore: paguhet më e madhja mes peshës reale dhe peshës vëllimore (1 CBM = 167 kg)
@@ -719,6 +720,8 @@
   }
   function applyKind() {
     const car = form.lloji.value === 'makine';
+    // Makinat shkojnë gjithmonë me det
+    if (car && form.menyra.value !== 'detar') { form.menyra.value = 'detar'; fillContSelect(form.kontejner.value); }
     form.dataset.lloji = car ? 'makine' : 'mall';
     $('#cmimi-label').textContent = car ? 'Çmimi i makinës ($)' : 'Çmimi i mallit ($)';
     $('#cmimi-hint').style.display = car ? 'none' : '';
@@ -751,7 +754,7 @@
     if (d.klienti.trim() && !d.kodi.trim()) d.kodi = codeFor(d.klienti, editing && editing.id);
     d.kodi = d.kodi.trim().toUpperCase();
     if (!Object.entries(d).some(([k, v]) => !['status', 'data', 'menyra', 'kontejner', 'lloji'].includes(k) && String(v).trim())) return toast('Plotëso të paktën një fushë');
-    if (d.lloji === 'makine') { d.shasia = d.shasia.trim().toUpperCase(); d.pershkrimi = carTitle(d) || 'Makinë'; d.cbm = ''; d.kg = ''; }
+    if (d.lloji === 'makine') { d.shasia = d.shasia.trim().toUpperCase(); d.pershkrimi = carTitle(d) || 'Makinë'; d.cbm = ''; d.kg = ''; d.menyra = 'detar'; }
     else ['marka', 'tipi', 'viti', 'ngjyra', 'shasia', 'shkarkimi'].forEach(k => { d[k] = ''; });
     if (d.kontejner && (!editing || editing.kontejner !== d.kontejner)) d.status = 'kontejner';
     if (!d.kontejner && d.status === 'kontejner') d.status = 'magazine';
