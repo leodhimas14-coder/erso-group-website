@@ -11,6 +11,7 @@ const MENYRA = {detar: 'Detar', ajror: 'Ajror', tren: 'Tren'};
 const TABS = {
   item: {name: 'Ngarkesat', cols: [
     ['Përshkrimi', d => d.pershkrimi || ''],
+    ['Lloji', d => d.lloji === 'makine' ? 'Makinë' : 'Mall'],
     ['Klienti', d => tekst(d.klienti)],
     ['Kodi', d => d.kodi || ''],
     ['Transporti', d => MENYRA[d.menyra] || 'Detar'],
@@ -21,9 +22,16 @@ const TABS = {
     ['Transport brendshëm $', d => num(d.tb)],
     ['Transport $', d => num(d.td)],
     ['Kosto lokale $', d => num(d.kl)],
-    ['Totali $', d => (Number(num(d.tb)) || 0) + (Number(num(d.td)) || 0) + (Number(num(d.kl)) || 0)],
+    ['Shkarkimi $', d => num(d.shkarkimi)],
+    ['Çmimi $', d => num(d.cmimi)],
+    ['Totali $', d => ['tb', 'td', 'kl', 'shkarkimi'].concat(d.lloji === 'makine' ? ['cmimi'] : []).reduce((a, k) => a + (Number(num(d[k])) || 0), 0)],
     ['Paguar $', d => num(d.paguar)],
     ['Furnitori', d => tekst(d.furnitori)],
+    ['Marka', d => d.marka || ''],
+    ['Tipi', d => d.tipi || ''],
+    ['Viti', d => d.viti || ''],
+    ['Ngjyra', d => d.ngjyra || ''],
+    ['Shasia', d => d.shasia || ''],
     ['Data', d => d.data || ''],
     ['Shënime', d => d.shenime || '']]},
   cont: {name: 'Kontejnerët', cols: [
